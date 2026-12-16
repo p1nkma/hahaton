@@ -65,12 +65,12 @@
     }
     tr { page-break-inside: avoid; }
     .fig {
-      margin: 8px 0 12px;
+      margin: 6px 0 9px;
       page-break-inside: avoid;
       text-align: center;
     }
     .fig img {
-      width: 96%;
+      width: 89%;
       border: 1px solid #BFC2C7;
       border-radius: 6px;
     }
@@ -177,7 +177,16 @@ Windows:        start.bat         (или: python run.py --port 8080)</pre>
   </div>
   <div class="fig">
     <img src="./screens/11_admin_weights_users.png" alt="Администратор: Веса и пользователи" />
-    <div class="fig-cap">Рис. 8. Администратор: настройка нормализованных весов рейтинга и ручная регистрация пользователей.</div>
+    <div class="fig-cap">Рис. 8. Администратор: настройка нормализованных весов рейтинга (20/20/15/15/15/15/0) и ручная регистрация пользователей.</div>
   </div>
+  <div class="fig">
+    <img src="./screens/12_polza_ai_calendar_navigator.png" alt="Живой ответ Polza AI в навигаторе мероприятий" />
+    <div class="fig-cap">Рис. 9. Демонстрация живой работы нейросети (Polza AI · openai/gpt-4o-mini): AI-подбор траектории ИТ-образования по актуальным мероприятиям Омского региона.</div>
+  </div>
+  <div class="fig">
+    <img src="./screens/13_polza_ai_w1_assistant.png" alt="Живой ответ Polza AI в среде W1" />
+    <div class="fig-cap">Рис. 10. Демонстрация живой работы нейросети (Polza AI · openai/gpt-4o-mini) в ИБ-ассистенте W1. В зачетном режиме blind_no_ai ИИ блокируется на сервере (HTTP 403).</div>
+  </div>
+  <p><strong>Примечание по безопасности ключей ИИ:</strong> живая интеграция с внешним ИИ-шлюзом <code>Polza AI</code> (Рис. 9-10) развернута и подтверждена на демонстрационном стенде команды. Из соображений информационной безопасности (исключение утечки API-ключа в открытый репозиторий и дистрибутив) секретный ключ <code>POLZA_API_KEY</code> намеренно не вшит в <code>01-PO.zip</code>: при отсутствии ключа на ЭВМ эксперта платформа гарантированно и без ошибок работает через локальный офлайн-алгоритм, а для очной демонстрации подключается через переменную окружения или настройки Администратора.</p>
 </body>
 </html>
