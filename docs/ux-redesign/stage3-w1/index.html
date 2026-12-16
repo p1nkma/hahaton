@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>КиберЩит-55 · Этап III: Визуальная система «Бетон и металл» (W1)</title>
+  <title>КиберЩит-55 · Портал AI-SOC и Полигона</title>
   <link rel="icon" href="data:," />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,22 +11,29 @@
   <link rel="stylesheet" href="./w1.css" />
 </head>
 <body>
-  <!-- Служебная полоса проверки всех 11 состояний W1 (Этап III) -->
-  <div class="stage3-bar" role="region" aria-label="Выбор состояния проверки W1">
+  <!-- Служебная полоса выбора сценариев и ролей (W1-W5) -->
+  <div class="stage3-bar" role="region" aria-label="Сценарии проверки W1-W5">
     <div class="stage3-bar-group">
-      <span class="stage3-label">Этап III · Проверка состояний W1:</span>
-      <select class="stage3-select" id="presetSelect" aria-label="Состояние экрана W1">
-        <option value="new_free">1. Новый чат вне проекта</option>
-        <option value="new_project">2. Новый чат внутри проекта</option>
-        <option value="active_dialog">3. Активный диалог (структурированный результат)</option>
-        <option value="op_running">4. Выполняющаяся операция агента</option>
-        <option value="op_done">5. Завершенный результат проверки</option>
-        <option value="tech_brief">6. Краткая находка</option>
-        <option value="tech_diff" selected>7. Развернутый дифф кода</option>
-        <option value="tech_logs">8. Развернутые логи</option>
-        <option value="tech_stand">9. Техническая область со стендом</option>
-        <option value="error_state">10. Состояние ошибки / недоступности</option>
-        <option value="collapsed_rail">11. Свернутая навигация</option>
+      <span class="stage3-label">Сценарий:</span>
+      <select class="stage3-select" id="presetSelect" aria-label="Выбор сценария экрана">
+        <option value="new_free">W1 · Новый чат вне проекта</option>
+        <option value="new_project">W1 · Новый чат внутри проекта</option>
+        <option value="active_dialog">W1 · Полигон: структурированный результат</option>
+        <option value="op_running">W1 · Выполняющаяся проверка</option>
+        <option value="op_done">W1 · Завершенная дополнительная проба</option>
+        <option value="tech_brief">W1 · Краткая карточка находки</option>
+        <option value="tech_diff" selected>W1 · Дифф кода и PoC</option>
+        <option value="tech_logs">W1 · Журнал событий (Обезличенные)</option>
+        <option value="tech_stand">W1 · Интерактивный стенд</option>
+        <option value="error_state">W1 · Сбой стенда (доступ к коду и логам)</option>
+        <option value="collapsed_rail">W1 · Свернутая навигация</option>
+        <option value="soc_1042">W1 · AI-SOC И-1042 (ОУ-015 /auth + S40)</option>
+        <option value="soc_1049">W1 · Зачет И-1049 (blind_no_ai)</option>
+        <option value="proj_overview">W1 · Представление проекта и сборки</option>
+        <option value="view_w2">W2 · Очередь задач и передача смены</option>
+        <option value="view_w3">W3 · Отчеты, Киберпаспорт и НКЦКИ</option>
+        <option value="view_w4">W4 · Профиль и согласия 152-ФЗ</option>
+        <option value="view_w5">W5 · Кабинет администратора ОУ-015</option>
       </select>
     </div>
     <div class="stage3-bar-group">
@@ -35,6 +42,7 @@
         <option value="l1" selected>Стажер L1</option>
         <option value="l2">Эксперт L2</option>
         <option value="partner">Заказчик</option>
+        <option value="org_admin">Админ ОУ-015</option>
       </select>
     </div>
   </div>
@@ -43,6 +51,8 @@
   <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 
   <script src="./icons.js"></script>
+  <script src="./store.js"></script>
+  <script src="./views_w2_w5.js"></script>
   <script src="./w1.js"></script>
 </body>
 </html>

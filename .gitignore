@@ -9,7 +9,9 @@ __pycache__/
 .env
 .env.local
 *.db
+*.sqlite
 *.sqlite3
+deliverables/pdf_preview/
 
 # Logs & OS artifacts
 *.log

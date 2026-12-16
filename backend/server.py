@@ -1,21 +1,24 @@
-"""HTTP-сервер и REST API платформы «КиберЩит-55» (Модули А-Г + Модуль Д).
+"""HTTP-сервер и REST API платформы «КиберЩит-55».
 Реализовано на стандартной библиотеке Python 3 (без внешних зависимостей).
 """
 
 import csv
 import datetime as dt
+import hashlib
 import io
 import json
+import math
 import mimetypes
 import os
 import secrets
 import sqlite3
 import sys
+import threading
+import time
 import urllib.request
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, unquote, urlparse
 
 from backend.db import (
@@ -46,20 +49,12 @@ def parse_int(val: Any, default: int = 0) -> int:
         return default
 
 
-def parse_float(val: Any, default: float = 0.0) -> float:
+def parse_float(val: Any) -> Optional[float]:
     try:
-        return float(val)
+        v = float(val)
+        return None if (math.isnan(v) or math.isinf(v)) else v
     except Exception:
-        return default
-
-
-def calc_duration_days(start_date: str, end_date: str) -> int:
-    try:
-        sd = dt.date.fromisoformat(start_date)
-        ed = dt.date.fromisoformat(end_date or start_date)
-        return max(1, (ed - sd).days + 1)
-    except Exception:
-        return 1
+        return None
 
 
 def extract_token(handler: BaseHTTPRequestHandler) -> Optional[str]:
@@ -103,11 +98,140 @@ def get_current_user(conn: sqlite3.Connection, handler: BaseHTTPRequestHandler) 
     }
 
 
+def apply_registry_sync(
+    conn: sqlite3.Connection,
+    raw_bytes: bytes,
+    source_type: str,
+    source_url: str,
+    message: str,
+) -> Dict[str, Any]:
+    """Валидирует полный CSV и синхронизирует действующие компании Омской области,
+    исключая отсутствующие/утратившие аккредитацию компании в единой транзакции.
+    """
+    companies = parse_registry_csv(raw_bytes)  # бросает ValueError если CSV невалиден
+    total_lines = max(0, len(raw_bytes.splitlines()) - 1)
+    now_s = now_omst_str()
+    new_inns = [c["inn"] for c in companies]
+
+    with conn:
+        for c in companies:
+            conn.execute(
+                """
+                INSERT INTO it_companies (inn, registry_id, ogrn, ogrn_truncated, name, decision_date, decision_number, status, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(inn) DO UPDATE SET
+                    name = excluded.name,
+                    ogrn = excluded.ogrn,
+                    ogrn_truncated = excluded.ogrn_truncated,
+                    decision_date = excluded.decision_date,
+                    decision_number = excluded.decision_number,
+                    status = 'Действует',
+                    updated_at = excluded.updated_at
+                """,
+                (c["inn"], c["registry_id"], c["ogrn"], c["ogrn_truncated"], c["name"], c["decision_date"], c["decision_number"], c["status"], now_s),
+            )
+
+        if new_inns:
+            placeholders = ",".join("?" for _ in new_inns)
+            cur_ex = conn.execute(
+                f"UPDATE it_companies SET status = 'Исключена', updated_at = ? WHERE status = 'Действует' AND inn NOT IN ({placeholders})",
+                [now_s, *new_inns],
+            )
+            excluded_count = cur_ex.rowcount
+        else:
+            cur_ex = conn.execute(
+                "UPDATE it_companies SET status = 'Исключена', updated_at = ? WHERE status = 'Действует'",
+                (now_s,),
+            )
+            excluded_count = cur_ex.rowcount
+
+        conn.execute(
+            "INSERT INTO sync_log (source_type, source_url, total_scanned, omsk_active_count, excluded_count, message, synced_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (source_type, source_url, total_lines, len(companies), excluded_count, message, now_s),
+        )
+
+    return {
+        "source_type": source_type,
+        "total_scanned": total_lines,
+        "omsk_active_count": len(companies),
+        "excluded_count": excluded_count,
+        "message": message,
+        "synced_at": now_s,
+    }
+
+
+def validate_event_data(conn: sqlite3.Connection, data: Dict[str, Any], user: Dict[str, Any]) -> Tuple[Dict[str, Any], Optional[str]]:
+    title = (data.get("title") or "").strip()
+    participants = (data.get("participants") or "").strip()
+    responsible_org = (data.get("responsible_org") or "").strip() or (user.get("org_name") or "").strip()
+    month_period = (data.get("month_period") or "").strip() or "Без периода"
+    date_range_text = (data.get("date_range_text") or "").strip()
+
+    if not title or len(title) < 3:
+        return {}, "Наименование мероприятия должно содержать не менее 3 символов"
+    if not participants:
+        return {}, "Укажите целевую аудиторию / участников мероприятия"
+    if not responsible_org:
+        return {}, "Укажите ответственную организацию"
+
+    sd = (data.get("start_date") or "").strip()
+    ed = (data.get("end_date") or "").strip()
+    if not sd:
+        if not date_range_text:
+            return {}, "Укажите дату начала и окончания мероприятия"
+        sd, ed_parsed, _ = parse_appendix1_dates(month_period, date_range_text)
+        if not ed:
+            ed = ed_parsed
+    if not ed:
+        ed = sd
+
+    try:
+        sd_d = dt.date.fromisoformat(sd)
+        ed_d = dt.date.fromisoformat(ed)
+    except Exception:
+        return {}, "Некорректный формат дат (ожидается YYYY-MM-DD)"
+
+    if ed_d < sd_d:
+        return {}, "Дата окончания мероприятия не может быть раньше даты начала"
+
+    actual_span = (ed_d - sd_d).days + 1
+    if "duration_days" in data and data.get("duration_days") not in (None, ""):
+        req_days = parse_int(data.get("duration_days"), -1)
+        if req_days < 1 or req_days > actual_span:
+            return {}, f"Продолжительность должна быть от 1 до {actual_span} дн. согласно указанным датам"
+        duration_days = req_days
+    else:
+        duration_days = actual_span
+
+    if not date_range_text:
+        date_range_text = sd if sd == ed else f"{sd} - {ed}"
+
+    raw_inn = (data.get("company_inn") or "").strip()
+    inn = raw_inn or None
+    if inn:
+        comp = conn.execute("SELECT inn, status FROM it_companies WHERE inn = ?", (inn,)).fetchone()
+        if not comp or comp["status"] != "Действует":
+            return {}, f"Организация с ИНН {inn} не найдена среди действующих ИТ-компаний региона"
+
+    return {
+        "order_no": (data.get("order_no") or "-").strip(),
+        "month_period": month_period,
+        "title": title,
+        "date_range_text": date_range_text,
+        "start_date": sd,
+        "end_date": ed,
+        "duration_days": duration_days,
+        "participants": participants,
+        "description": (data.get("description") or "").strip(),
+        "responsible_org": responsible_org,
+        "company_inn": inn,
+    }, None
+
+
 class CyberShieldHandler(BaseHTTPRequestHandler):
-    server_version = "CyberShield55/1.0"
+    server_version = "CyberShield55/2.0"
 
     def log_message(self, format: str, *args: Any) -> None:
-        # Тихий компактный лог только для ошибок или важного отладочного вывода
         if args and len(args) >= 2 and str(args[1]).startswith(("4", "5")):
             sys.stderr.write(f"[HTTP] {self.address_string()} - {format % args}\n")
 
@@ -136,7 +260,7 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
 
     def read_json_body(self) -> Dict[str, Any]:
         length = parse_int(self.headers.get("Content-Length", "0"), 0)
-        if length <= 0 or length > 15 * 1024 * 1024:
+        if length <= 0 or length > 20 * 1024 * 1024:
             return {}
         raw = self.rfile.read(length)
         if not raw:
@@ -149,7 +273,7 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
             self.send_json(401, {"error": "Требуется авторизация"})
             return None
         if user["role"] not in allowed:
-            self.send_json(403, {"error": f"Недостаточно прав (требуется: {', '.join(allowed)})"})
+            self.send_json(403, {"error": f"Недостаточно прав (требуется роль: {', '.join(allowed)})"})
             return None
         return user
 
@@ -185,14 +309,12 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 buf = io.StringIO()
                 writer = csv.writer(buf, delimiter=";")
                 writer.writerow(["Месяц", "№ п/п", "Наименование", "Сроки", "Дата начала", "Дата окончания", "Участники", "Описание", "Ответственные", "ИНН компании"])
-                writer.writerow(["Январь 2027 г.", "1.", "Интенсив по безопасному веб-API и DevSecOps", "25 - 27 января 2027 г.", "2027-01-25", "2027-01-27", "Студенты СПО/ПОО, студенты вузов", "Практикум по проверке токенов и SQL-инъекций с экспертами омских ИТ-компаний", "ООО «Сатори Партнер»", "5504087176"])
-                writer.writerow(["Февраль 2027 г.", "2.", "Омский школьный день киберграмотности", "12 февраля 2027 г.", "2027-02-12", "2027-02-12", "Школьники 7-11 кл., учителя информатики", "Интерактивный урок по защите от фишинга и безопасным паролям", "ООО «Скайскор»", "5504158130"])
+                writer.writerow(["Январь 2027 г.", "1.", "Интенсив по безопасному веб-API и DevSecOps", "25 - 27 января 2027 г.", "2027-01-25", "2027-01-27", "Студенты СПО/ПОО, студенты вузов", "Практикум по проверке токенов и SQL-инъекций", "ООО «Сатори Партнер»", "5504087176"])
                 raw = ("\ufeff" + buf.getvalue()).encode("utf-8")
                 self.send_bytes(200, raw, "text/csv; charset=utf-8", {"Content-Disposition": 'attachment; filename="events_template.csv"'})
                 return
 
             if path == "/api/external/events-feed":
-                # Локальный внешний источник JSON-фида (для демонстрации импорта по API без интернета)
                 self.send_json(200, {
                     "source": "Омский региональный агрегатор ИТ-событий (API feed)",
                     "items": [
@@ -204,9 +326,9 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                             "start_date": "2027-01-28",
                             "end_date": "2027-01-30",
                             "participants": "Студенты вузов, специалисты ИТ",
-                            "description": "Разбор реальных продакшн-кейсов интеграции и отказоустойчивости от омских разработчиков.",
-                            "responsible_org": "ООО «Тамтэк»",
-                            "company_inn": "5504224369"
+                            "description": "Разбор реальных кейсов интеграции и отказоустойчивости от омских разработчиков.",
+                            "responsible_org": "ООО «Сатори Партнер»",
+                            "company_inn": "5504087176"
                         },
                         {
                             "month_period": "Февраль 2027 г.",
@@ -217,8 +339,8 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                             "end_date": "2027-02-19",
                             "participants": "Студенты СПО/ПОО",
                             "description": "Соревнование на изолированном учебном полигоне с оформлением отчетов.",
-                            "responsible_org": "ООО «ИТ Бизнес»",
-                            "company_inn": "5506187793"
+                            "responsible_org": "ООО «Сатори Партнер»",
+                            "company_inn": "5504087176"
                         }
                     ]
                 })
@@ -232,16 +354,24 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 self.handle_get_companies(conn, qs)
                 return
 
+            if path == "/api/companies/sync-status":
+                logs = [dict(r) for r in conn.execute("SELECT * FROM sync_log ORDER BY id DESC LIMIT 10").fetchall()]
+                self.send_json(200, {"sync_logs": logs})
+                return
+
             if path == "/api/admin/weights":
                 w = dict(conn.execute("SELECT * FROM rating_weights WHERE id = 1").fetchone())
                 self.send_json(200, {"weights": w})
                 return
 
             if path == "/api/cyber/state":
-                self.handle_get_cyber_state(conn)
+                user = get_current_user(conn, self)
+                if not user:
+                    self.send_json(401, {"error": "Требуется авторизация для доступа к рабочим данным"})
+                    return
+                self.handle_get_cyber_state(conn, user)
                 return
 
-            # Отдача статических файлов из app_web/
             self.serve_static(path)
         finally:
             conn.close()
@@ -297,6 +427,11 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 if not uname or len(pwd) < 4 or not fname or role not in ("admin", "moderator", "partner", "intern", "org_admin"):
                     self.send_json(400, {"error": "Заполните логин, пароль (от 4 символов), ФИО и корректную роль"})
                     return
+                if inn:
+                    comp = conn.execute("SELECT inn FROM it_companies WHERE inn = ? AND status = 'Действует'", (inn,)).fetchone()
+                    if not comp:
+                        self.send_json(400, {"error": f"ИНН {inn} не найден среди действующих ИТ-компаний региона"})
+                        return
                 try:
                     cur = conn.execute(
                         "INSERT INTO users (username, password_hash, full_name, role, org_name, company_inn, active, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)",
@@ -312,13 +447,18 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 user = self.require_roles(conn, ["moderator", "admin"])
                 if not user:
                     return
-                ev_id = self.insert_event(conn, body, status="published", source_type="moderator", user_id=user["id"])
+                clean, err = validate_event_data(conn, body, user)
+                if err:
+                    self.send_json(400, {"error": err})
+                    return
+                ev_id = self.insert_validated_event(conn, clean, is_demo=bool(body.get("is_demo")), status="published", source_type="moderator", user_id=user["id"])
                 conn.commit()
                 self.send_json(201, {"id": ev_id, "status": "published"})
                 return
 
             if path == "/api/events/import":
-                user = self.require_roles(conn, ["partner", "moderator", "admin"])
+                # Строго по ТЗ: импорт из внешнего источника доступен ТОЛЬКО роли Партнер!
+                user = self.require_roles(conn, ["partner"])
                 if not user:
                     return
                 self.handle_import_events(conn, user, body)
@@ -334,6 +474,10 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 if decision not in ("approve", "reject"):
                     self.send_json(400, {"error": "decision должен быть approve или reject"})
                     return
+                row = conn.execute("SELECT id FROM events WHERE id = ?", (ev_id,)).fetchone()
+                if not row:
+                    self.send_json(404, {"error": "Мероприятие не найдено"})
+                    return
                 new_status = "published" if decision == "approve" else "rejected"
                 conn.execute("UPDATE events SET status = ?, moderation_note = ? WHERE id = ?", (new_status, note, ev_id))
                 conn.commit()
@@ -347,21 +491,39 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 self.handle_sync_companies(conn, body)
                 return
 
-            # Контур «КиберЩит-55» (А-Г)
+            # Контур «КиберЩит-55» (строго авторизованные + RBAC + владельцы)
             if path == "/api/cyber/projects":
                 user = self.require_roles(conn, ["partner", "moderator", "admin"])
                 if not user:
                     return
                 pid = "proj-" + secrets.token_hex(3)
-                title = (body.get("title") or "").strip() or "Новый проект"
+                title = (body.get("title") or "").strip()
                 ver = (body.get("version") or "").strip() or "v1.0"
-                sha = hashlib.sha256((title + ver + now_omst_str()).encode()).hexdigest()[:12] + "..." + secrets.token_hex(2) + "f1"
+                if not title:
+                    self.send_json(400, {"error": "Укажите название проекта"})
+                    return
+                artifact = body.get("artifact_content")
+                if artifact and str(artifact).strip():
+                    sha = hashlib.sha256(str(artifact).encode("utf-8")).hexdigest()
+                    is_demo_sha = 0
+                else:
+                    sha = hashlib.sha256((title + "|" + ver + "|" + now_omst_str()).encode("utf-8")).hexdigest()
+                    is_demo_sha = 1
+
+                now_s = now_omst_str()
                 conn.execute(
-                    "INSERT INTO cyber_projects (id, title, owner_org, kind, runtime_type, target_url, is_nda, latest_version, latest_sha256, open_crit, open_high, passport_issued) VALUES (?, ?, ?, 'polygon', ?, ?, ?, ?, ?, 0, 0, 0)",
-                    (pid, title, user["org_name"] or "Партнер", body.get("runtime_type") or "URL + Docker", body.get("target_url") or "https://sandbox.omsk.local", 1 if body.get("is_nda") else 0, ver, sha),
+                    """
+                    INSERT INTO cyber_projects (id, title, owner_org, owner_user_id, kind, runtime_type, target_url, is_nda, latest_version, latest_sha256, sha256_is_demo, build_status, open_crit, open_high, passport_issued)
+                    VALUES (?, ?, ?, ?, 'polygon', ?, ?, ?, ?, ?, ?, 'unverified', 0, 0, 0)
+                    """,
+                    (pid, title, user["org_name"] or user["full_name"], user["id"], body.get("runtime_type") or "URL + Docker", body.get("target_url") or "https://sandbox.omsk.local", 1 if body.get("is_nda") else 0, ver, sha, is_demo_sha),
+                )
+                conn.execute(
+                    "INSERT INTO cyber_builds (project_id, version, sha256, sha256_is_demo, build_status, open_crit, open_high, uploaded_at) VALUES (?, ?, ?, ?, 'unverified', 0, 0, ?)",
+                    (pid, ver, sha, is_demo_sha, now_s),
                 )
                 conn.commit()
-                self.send_json(201, {"id": pid, "latest_version": ver, "latest_sha256": sha})
+                self.send_json(201, {"id": pid, "latest_version": ver, "latest_sha256": sha, "sha256_is_demo": bool(is_demo_sha), "build_status": "unverified"})
                 return
 
             if path.startswith("/api/cyber/projects/") and path.endswith("/builds"):
@@ -369,17 +531,70 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 if not user:
                     return
                 pid = path.split("/")[4]
+                proj = conn.execute("SELECT * FROM cyber_projects WHERE id = ?", (pid,)).fetchone()
+                if not proj:
+                    self.send_json(404, {"error": "Проект не найден"})
+                    return
+                if user["role"] == "partner" and proj["owner_user_id"] != user["id"] and proj["owner_org"] != user["org_name"]:
+                    self.send_json(403, {"error": "Нельзя загружать сборки в чужой проект"})
+                    return
                 ver = (body.get("version") or "").strip()
                 if not ver:
                     self.send_json(400, {"error": "Укажите номер сборки"})
                     return
-                sha = hashlib.sha256((pid + ver + now_omst_str()).encode()).hexdigest()[:12] + "..." + secrets.token_hex(2) + "a9"
+
+                artifact = body.get("artifact_content")
+                if artifact and str(artifact).strip():
+                    sha = hashlib.sha256(str(artifact).encode("utf-8")).hexdigest()
+                    is_demo_sha = 0
+                else:
+                    sha = hashlib.sha256((pid + "|" + ver + "|" + now_omst_str()).encode("utf-8")).hexdigest()
+                    is_demo_sha = 1
+
+                now_s = now_omst_str()
+                try:
+                    conn.execute(
+                        "INSERT INTO cyber_builds (project_id, version, sha256, sha256_is_demo, build_status, open_crit, open_high, uploaded_at) VALUES (?, ?, ?, ?, 'unverified', 0, 0, ?)",
+                        (pid, ver, sha, is_demo_sha, now_s),
+                    )
+                except sqlite3.IntegrityError:
+                    self.send_json(409, {"error": f"Сборка версии {ver} уже зарегистрирована в проекте"})
+                    return
+
+                # Новая сборка всегда начинается в состоянии 'unverified' (непроверенная)!
                 conn.execute(
-                    "UPDATE cyber_projects SET latest_version = ?, latest_sha256 = ?, open_crit = 0, open_high = 0, passport_issued = 0 WHERE id = ?",
-                    (ver, sha, pid),
+                    "UPDATE cyber_projects SET latest_version = ?, latest_sha256 = ?, sha256_is_demo = ?, build_status = 'unverified', open_crit = 0, open_high = 0, retested_at = NULL, retested_run_id = NULL, passport_issued = 0 WHERE id = ?",
+                    (ver, sha, is_demo_sha, pid),
                 )
                 conn.commit()
-                self.send_json(200, {"id": pid, "latest_version": ver, "latest_sha256": sha})
+                self.send_json(200, {"id": pid, "latest_version": ver, "latest_sha256": sha, "sha256_is_demo": bool(is_demo_sha), "build_status": "unverified"})
+                return
+
+            if path.startswith("/api/cyber/projects/") and path.endswith("/retest"):
+                # Повторное тестирование проводит только стажер L1, модератор L2 или админ (НЕ Партнер!)
+                user = self.require_roles(conn, ["intern", "moderator", "admin"])
+                if not user:
+                    return
+                pid = path.split("/")[4]
+                proj = conn.execute("SELECT * FROM cyber_projects WHERE id = ?", (pid,)).fetchone()
+                if not proj:
+                    self.send_json(404, {"error": "Проект не найден"})
+                    return
+                open_c = parse_int(body.get("open_crit"), 0)
+                open_h = parse_int(body.get("open_high"), 0)
+                new_status = "clean_retested" if (open_c == 0 and open_h == 0) else "tested_with_defects"
+                run_id = "#ПР-" + secrets.token_hex(2).upper()
+                now_s = now_omst_str()
+                conn.execute(
+                    "UPDATE cyber_projects SET build_status = ?, open_crit = ?, open_high = ?, retested_at = ?, retested_run_id = ?, passport_issued = 0 WHERE id = ?",
+                    (new_status, open_c, open_h, now_s, run_id, pid),
+                )
+                conn.execute(
+                    "UPDATE cyber_builds SET build_status = ?, open_crit = ?, open_high = ?, run_id = ? WHERE project_id = ? AND version = ?",
+                    (new_status, open_c, open_h, run_id, pid, proj["latest_version"]),
+                )
+                conn.commit()
+                self.send_json(200, {"id": pid, "build_status": new_status, "run_id": run_id, "retested_at": now_s, "open_crit": open_c, "open_high": open_h})
                 return
 
             if path.startswith("/api/cyber/projects/") and path.endswith("/passport"):
@@ -391,12 +606,73 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 if not row:
                     self.send_json(404, {"error": "Проект не найден"})
                     return
-                if row["open_crit"] > 0 or row["open_high"] > 0:
-                    self.send_json(400, {"error": f"Нельзя выпустить Киберпаспорт для {row['latest_version']}: открыты уязвимости (крит: {row['open_crit']}, выс: {row['open_high']})"})
+                if row["kind"] != "polygon":
+                    self.send_json(400, {"error": "Киберпаспорт оформляется только для проектов сборок ПО"})
                     return
-                conn.execute("UPDATE cyber_projects SET passport_issued = 1 WHERE id = ?", (pid,))
+                if row["build_status"] != "clean_retested":
+                    self.send_json(400, {"error": f"Нельзя выпустить Киберпаспорт для {row['latest_version']}: текущее состояние '{row['build_status']}' (требуется подтвержденная повторная проверка без уязвимостей)"})
+                    return
+                if row["open_crit"] > 0 or row["open_high"] > 0:
+                    self.send_json(400, {"error": f"Открыты уязвимости (крит: {row['open_crit']}, выс: {row['open_high']})"})
+                    return
+                conn.execute("UPDATE cyber_projects SET passport_issued = 1, build_status = 'passport_issued' WHERE id = ?", (pid,))
+                conn.execute("UPDATE cyber_builds SET build_status = 'passport_issued' WHERE project_id = ? AND version = ?", (pid, row["latest_version"]))
                 conn.commit()
-                self.send_json(200, {"id": pid, "passport_issued": True, "version": row["latest_version"], "sha256": row["latest_sha256"]})
+                self.send_json(200, {"id": pid, "passport_issued": True, "build_status": "passport_issued", "version": row["latest_version"], "sha256": row["latest_sha256"]})
+                return
+
+            if path.startswith("/api/cyber/tasks/") and path.endswith("/claim"):
+                user = self.require_roles(conn, ["intern"])
+                if not user:
+                    return
+                tid = path.split("/")[4]
+                t = conn.execute("SELECT * FROM cyber_tasks WHERE id = ?", (tid,)).fetchone()
+                if not t or t["bucket"] != "available":
+                    self.send_json(404, {"error": "Задача недоступна для бронирования"})
+                    return
+                if t["blind_exam"]:
+                    self.send_json(403, {"error": "Зачетное задание назначается только наставником L2"})
+                    return
+                conn.execute(
+                    "UPDATE cyber_tasks SET bucket = 'mine', ttl_hours = 24, assigned_user_id = ?, assigned_name = ?, claimed_at = ? WHERE id = ?",
+                    (user["id"], user["full_name"], now_omst_str(), tid),
+                )
+                conn.commit()
+                self.send_json(200, {"id": tid, "bucket": "mine", "ttl_hours": 24})
+                return
+
+            if path.startswith("/api/cyber/tasks/") and path.endswith("/release"):
+                user = self.require_roles(conn, ["intern", "moderator", "admin"])
+                if not user:
+                    return
+                tid = path.split("/")[4]
+                t = conn.execute("SELECT * FROM cyber_tasks WHERE id = ?", (tid,)).fetchone()
+                if not t:
+                    self.send_json(404, {"error": "Задача не найдена"})
+                    return
+                if t["blind_exam"]:
+                    self.send_json(400, {"error": "Нельзя отказаться от назначенной контрольной задачи"})
+                    return
+                if user["role"] == "intern" and t["assigned_user_id"] != user["id"]:
+                    self.send_json(403, {"error": "Нельзя освободить чужую задачу"})
+                    return
+                conn.execute("UPDATE cyber_tasks SET bucket = 'available', assigned_user_id = NULL, assigned_name = NULL, claimed_at = NULL WHERE id = ?", (tid,))
+                conn.commit()
+                self.send_json(200, {"id": tid, "bucket": "available"})
+                return
+
+            if path == "/api/cyber/handover":
+                user = self.require_roles(conn, ["moderator", "admin"])
+                if not user:
+                    return
+                receipt = "SH-" + secrets.token_hex(3).upper()
+                now_s = now_omst_str()
+                conn.execute(
+                    "UPDATE shift_handovers SET receipt_id = ?, accepted_by_user_id = ?, accepted_at = ? WHERE id = (SELECT MAX(id) FROM shift_handovers)",
+                    (receipt, user["id"], now_s),
+                )
+                conn.commit()
+                self.send_json(200, {"receipt_id": receipt, "accepted_at": now_s})
                 return
 
             if path.startswith("/api/cyber/reports/") and path.endswith("/action"):
@@ -404,18 +680,58 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 if not user:
                     return
                 rid = path.split("/")[4]
+                rep = conn.execute("SELECT * FROM cyber_reports WHERE id = ?", (rid,)).fetchone()
+                if not rep:
+                    self.send_json(404, {"error": "Отчет не найден"})
+                    return
+                if user["role"] == "intern" and rep["author_user_id"] != user["id"]:
+                    self.send_json(403, {"error": "Доступ разрешен только автору отчета"})
+                    return
+
                 act = body.get("action")
                 if act == "save_text":
-                    conn.execute("UPDATE cyber_reports SET summary = ?, remediation = ? WHERE id = ?", (body.get("summary", ""), body.get("remediation", ""), rid))
+                    conn.execute("UPDATE cyber_reports SET summary = ?, remediation = ? WHERE id = ?", (body.get("summary", rep["summary"]), body.get("remediation", rep["remediation"]), rid))
+                elif act == "toggle_proof":
+                    proofs = json.loads(rep["proofs_json"] or "[]")
+                    idx = parse_int(body.get("idx"), -1)
+                    if 0 <= idx < len(proofs):
+                        proofs[idx]["included"] = not bool(proofs[idx].get("included", True))
+                        conn.execute("UPDATE cyber_reports SET proofs_json = ? WHERE id = ?", (json.dumps(proofs, ensure_ascii=False), rid))
                 elif act == "submit":
-                    conn.execute("UPDATE cyber_reports SET status = 'submitted' WHERE id = ?", (rid,))
-                elif act == "approve" and user["role"] in ("moderator", "admin"):
+                    conn.execute("UPDATE cyber_reports SET status = 'submitted', summary = ? WHERE id = ?", (body.get("summary", rep["summary"]), rid))
+                elif act == "approve":
+                    if user["role"] not in ("moderator", "admin"):
+                        self.send_json(403, {"error": "Утверждать отчет может только эксперт L2"})
+                        return
                     conn.execute("UPDATE cyber_reports SET status = 'approved', mentor_comment = '' WHERE id = ?", (rid,))
-                elif act == "return" and user["role"] in ("moderator", "admin"):
+                elif act == "return":
+                    if user["role"] not in ("moderator", "admin"):
+                        self.send_json(403, {"error": "Возвращать отчет может только эксперт L2"})
+                        return
                     conn.execute("UPDATE cyber_reports SET status = 'returned', mentor_comment = ? WHERE id = ?", (body.get("comment") or "Уточните шаги воспроизведения.", rid))
-                elif act == "set_exam_score" and user["role"] in ("moderator", "admin"):
-                    conn.execute("UPDATE cyber_reports SET exam_score = ?, l2_2_verified = ?, scos_exported = ? WHERE id = ?",
-                                 (parse_int(body.get("score"), 0), 1 if body.get("l2_2_verified") else 0, 1 if body.get("scos_exported") else 0, rid))
+                elif act == "save_rubric":
+                    if user["role"] not in ("moderator", "admin"):
+                        self.send_json(403, {"error": "Оценивать зачетную рубрику может только эксперт L2"})
+                        return
+                    rubric = body.get("rubric") or []
+                    score = sum(1 for c in rubric if c.get("checked"))
+                    conn.execute("UPDATE cyber_reports SET rubric_json = ?, exam_score = ? WHERE id = ?", (json.dumps(rubric, ensure_ascii=False), score, rid))
+                elif act == "verify_l2_2":
+                    if user["role"] not in ("moderator", "admin"):
+                        self.send_json(403, {"error": "Слепую сверку проводит только эксперт L2"})
+                        return
+                    conn.execute("UPDATE cyber_reports SET l2_2_verified = 1 WHERE id = ?", (rid,))
+                elif act == "export_scos":
+                    if user["role"] not in ("moderator", "admin"):
+                        self.send_json(403, {"error": "Экспорт в СЦОС доступен только эксперту L2"})
+                        return
+                    if (rep["exam_score"] or 0) < 5:
+                        self.send_json(400, {"error": "Порог зачета (5 из 6) не достигнут"})
+                        return
+                    conn.execute("UPDATE cyber_reports SET scos_exported = 1 WHERE id = ?", (rid,))
+                else:
+                    self.send_json(400, {"error": "Неизвестное действие над отчетом"})
+                    return
                 conn.commit()
                 self.send_json(200, {"ok": True})
                 return
@@ -425,9 +741,12 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 if not user:
                     return
                 cid = path.split("/")[4]
-                row = conn.execute("SELECT granted FROM cyber_consents WHERE id = ?", (cid,)).fetchone()
+                row = conn.execute("SELECT * FROM cyber_consents WHERE id = ?", (cid,)).fetchone()
                 if not row:
                     self.send_json(404, {"error": "Согласие не найдено"})
+                    return
+                if user["role"] == "intern" and row["owner_user_id"] != user["id"]:
+                    self.send_json(403, {"error": "Нельзя изменять чужие согласия 152-ФЗ"})
                     return
                 new_val = 0 if row["granted"] else 1
                 conn.execute("UPDATE cyber_consents SET granted = ?, updated_at = ? WHERE id = ?", (new_val, now_omst_str(), cid))
@@ -436,20 +755,48 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 return
 
             if path.startswith("/api/cyber/ou/") and path.endswith("/confirm"):
-                user = self.require_roles(conn, ["intern", "moderator", "admin", "partner", "org_admin"])
+                # Подтверждать устранение проблемы может ТОЛЬКО администратор соответствующей организации (org_admin)!
+                user = self.require_roles(conn, ["org_admin"])
                 if not user:
                     return
                 aid = unquote(path.split("/")[4])
                 row = conn.execute("SELECT * FROM ou_appeals WHERE id = ?", (aid,)).fetchone()
                 if not row:
-                    self.send_json(404, {"error": "Обращение не найдено"})
+                    self.send_json(404, {"error": "Обращение ОУ не найдено"})
+                    return
+                if row["org_name"] != user["org_name"]:
+                    self.send_json(403, {"error": "Обращение принадлежит другой организации"})
                     return
                 if row["status"] == "active":
                     msg_id = "msg-" + secrets.token_hex(3)
-                    conn.execute("UPDATE ou_appeals SET status = 'confirmed', confirm_msg_id = ?, confirmed_at = ? WHERE id = ?", (msg_id, now_omst_str(), aid))
+                    conn.execute("UPDATE ou_appeals SET status = 'confirmed', confirm_msg_id = ?, confirmed_by_user_id = ?, confirmed_at = ? WHERE id = ?", (msg_id, user["id"], now_omst_str(), aid))
                     conn.commit()
                 updated = dict(conn.execute("SELECT * FROM ou_appeals WHERE id = ?", (aid,)).fetchone())
                 self.send_json(200, updated)
+                return
+
+            if path == "/api/cyber/stand/probe":
+                user = self.require_roles(conn, ["intern", "moderator", "admin"])
+                if not user:
+                    return
+                pid = (body.get("project_id") or "proj-portal").strip()
+                preset = (body.get("preset") or "idor").strip()
+                samples = {
+                    "idor": ("GET", "/api/group/14", "200 OK · 38 ms", '{"warning":"IDOR confirmed (emulator)","group":14,"records":24}'),
+                    "jwt": ("POST", "/api/admin/users", "200 OK · 41 ms", '{"warning":"Unsigned JWT accepted (emulator)","role":"admin"}'),
+                    "valid": ("GET", "/api/group/11", "200 OK · 29 ms", '{"group":11,"status":"Access to own group OK (emulator)"}')
+                }
+                m, pth, st_txt, resp_b = samples.get(preset, samples["idor"])
+                now_s = now_omst_str()
+                conn.execute(
+                    "INSERT INTO cyber_stand_logs (project_id, user_id, preset, method, path, status_text, response_body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (pid, user["id"], preset, m, pth, st_txt, resp_b, now_s),
+                )
+                conn.commit()
+                self.send_json(200, {
+                    "project_id": pid, "preset": preset, "method": m, "path": pth,
+                    "status_text": st_txt, "body": resp_b, "created_at": now_s, "is_simulated": True
+                })
                 return
 
             self.send_json(404, {"error": "Маршрут не найден"})
@@ -467,30 +814,33 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 user = self.require_roles(conn, ["admin"])
                 if not user:
                     return
+                keys = [
+                    "w_total_events", "w_recent_year_events", "w_total_days",
+                    "w_recent_year_days", "w_unique_audiences", "w_tenure_years", "w_cyber_mentorship"
+                ]
+                parsed_w: Dict[str, float] = {}
+                for k in keys:
+                    val = parse_float(body.get(k, 0.0))
+                    if val is None or val < 0:
+                        self.send_json(400, {"error": f"Некорректный вес '{k}': ожидается неотрицательное число"})
+                        return
+                    parsed_w[k] = val
+                if sum(parsed_w.values()) <= 0:
+                    self.send_json(400, {"error": "Сумма весовых коэффициентов должна быть больше нуля"})
+                    return
+
                 conn.execute(
                     """
                     UPDATE rating_weights SET
-                        w_total_events = ?,
-                        w_recent_year_events = ?,
-                        w_total_days = ?,
-                        w_recent_year_days = ?,
-                        w_unique_audiences = ?,
-                        w_tenure_years = ?,
-                        w_cyber_mentorship = ?,
-                        updated_at = ?,
-                        updated_by = ?
+                        w_total_events = ?, w_recent_year_events = ?, w_total_days = ?,
+                        w_recent_year_days = ?, w_unique_audiences = ?, w_tenure_years = ?,
+                        w_cyber_mentorship = ?, updated_at = ?, updated_by = ?
                     WHERE id = 1
                     """,
                     (
-                        parse_float(body.get("w_total_events"), 20.0),
-                        parse_float(body.get("w_recent_year_events"), 25.0),
-                        parse_float(body.get("w_total_days"), 10.0),
-                        parse_float(body.get("w_recent_year_days"), 15.0),
-                        parse_float(body.get("w_unique_audiences"), 20.0),
-                        parse_float(body.get("w_tenure_years"), 10.0),
-                        parse_float(body.get("w_cyber_mentorship"), 0.0),
-                        now_omst_str(),
-                        user["username"],
+                        parsed_w["w_total_events"], parsed_w["w_recent_year_events"], parsed_w["w_total_days"],
+                        parsed_w["w_recent_year_days"], parsed_w["w_unique_audiences"], parsed_w["w_tenure_years"],
+                        parsed_w["w_cyber_mentorship"], now_omst_str(), user["username"],
                     ),
                 )
                 conn.commit()
@@ -503,10 +853,13 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 if not user:
                     return
                 ev_id = parse_int(path.split("/")[3], 0)
-                sd = (body.get("start_date") or "").strip()
-                ed = (body.get("end_date") or sd).strip()
-                ddays = parse_int(body.get("duration_days"), calc_duration_days(sd, ed))
-                inn = (body.get("company_inn") or "").strip() or None
+                if not conn.execute("SELECT id FROM events WHERE id = ?", (ev_id,)).fetchone():
+                    self.send_json(404, {"error": "Мероприятие не найдено"})
+                    return
+                clean, err = validate_event_data(conn, body, user)
+                if err:
+                    self.send_json(400, {"error": err})
+                    return
                 conn.execute(
                     """
                     UPDATE events SET
@@ -516,15 +869,9 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                     WHERE id = ?
                     """,
                     (
-                        (body.get("order_no") or "-").strip(),
-                        (body.get("month_period") or "").strip(),
-                        (body.get("title") or "").strip(),
-                        (body.get("date_range_text") or "").strip(),
-                        sd, ed, ddays,
-                        (body.get("participants") or "").strip(),
-                        (body.get("description") or "").strip(),
-                        (body.get("responsible_org") or "").strip(),
-                        inn, ev_id,
+                        clean["order_no"], clean["month_period"], clean["title"], clean["date_range_text"],
+                        clean["start_date"], clean["end_date"], clean["duration_days"], clean["participants"],
+                        clean["description"], clean["responsible_org"], clean["company_inn"], ev_id,
                     ),
                 )
                 conn.commit()
@@ -535,44 +882,18 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
         finally:
             conn.close()
 
-    def insert_event(self, conn: sqlite3.Connection, data: Dict[str, Any], status: str, source_type: str, user_id: Optional[int]) -> int:
-        month_period = (data.get("month_period") or "").strip() or "Без периода"
-        date_range_text = (data.get("date_range_text") or "").strip()
-        sd = (data.get("start_date") or "").strip()
-        ed = (data.get("end_date") or "").strip()
-        if not sd:
-            sd, ed_parsed, ddays = parse_appendix1_dates(month_period, date_range_text or month_period)
-            if not ed:
-                ed = ed_parsed
-        else:
-            if not ed:
-                ed = sd
-            ddays = parse_int(data.get("duration_days"), calc_duration_days(sd, ed))
-        if not date_range_text:
-            date_range_text = sd if sd == ed else f"{sd} - {ed}"
-
-        inn = (data.get("company_inn") or "").strip() or None
-        if inn:
-            exists = conn.execute("SELECT inn FROM it_companies WHERE inn = ?", (inn,)).fetchone()
-            if not exists:
-                inn = None
-
+    def insert_validated_event(self, conn: sqlite3.Connection, clean: Dict[str, Any], is_demo: bool, status: str, source_type: str, user_id: Optional[int]) -> int:
         cur = conn.execute(
             """
             INSERT INTO events (order_no, month_period, title, date_range_text, start_date, end_date, duration_days,
-                                participants, description, responsible_org, company_inn, status, source_type, created_by_user_id, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                participants, description, responsible_org, company_inn, is_demo, status, source_type, created_by_user_id, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                (data.get("order_no") or "-").strip(),
-                month_period,
-                (data.get("title") or "Мероприятие без названия").strip(),
-                date_range_text,
-                sd, ed, ddays,
-                (data.get("participants") or "").strip(),
-                (data.get("description") or "").strip(),
-                (data.get("responsible_org") or "").strip(),
-                inn, status, source_type, user_id, now_omst_str(),
+                clean["order_no"], clean["month_period"], clean["title"], clean["date_range_text"],
+                clean["start_date"], clean["end_date"], clean["duration_days"], clean["participants"],
+                clean["description"], clean["responsible_org"], clean["company_inn"], 1 if is_demo else 0,
+                status, source_type, user_id, now_omst_str(),
             ),
         )
         return cur.lastrowid
@@ -591,7 +912,6 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
         date_from = (qs.get("date_from", [""])[0] or "").strip()
         date_to = (qs.get("date_to", [""])[0] or "").strip()
         only_top10 = qs.get("only_top10", ["0"])[0] == "1"
-
         timeline_filter = (qs.get("timeline", [""])[0] or "").strip()
 
         rows = [dict(r) for r in conn.execute("SELECT * FROM events ORDER BY start_date ASC, id ASC").fetchall()]
@@ -599,7 +919,6 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
 
         filtered: List[Dict[str, Any]] = []
         for ev in rows:
-            # Правила видимости по ролям
             if not user or user["role"] in ("intern", "org_admin"):
                 if ev["status"] != "published":
                     continue
@@ -650,7 +969,6 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
             ev["is_nearest"] = False
             filtered.append(ev)
 
-        # Позиционирование на ближайшем по текущей дате опубликованном мероприятии (сначала сегодняшние/идущие сейчас, затем первое в будущем)
         nearest_id = None
         for ev in filtered:
             if ev["status"] == "published" and ev["end_date"] >= today_str:
@@ -685,24 +1003,18 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
 
     def handle_import_events(self, conn: sqlite3.Connection, user: Dict[str, Any], body: Dict[str, Any]) -> None:
         mode = body.get("mode", "csv")
-        # Партнер всегда отправляет строго на премодерацию Модератору!
-        target_status = "pending_moderation" if user["role"] == "partner" else (body.get("status") or "pending_moderation")
-        if target_status not in ("pending_moderation", "published"):
-            target_status = "pending_moderation"
-
-        items_to_add: List[Dict[str, Any]] = []
+        items_raw: List[Dict[str, Any]] = []
         if mode == "csv":
             csv_text = body.get("csv_text") or ""
             delimiter = ";" if csv_text.count(";") >= csv_text.count(",") else ","
             reader = csv.DictReader(csv_text.splitlines(), delimiter=delimiter)
             for row in reader:
-                title = (row.get("Наименование") or row.get("title") or "").strip()
-                if not title:
+                if not any((v or "").strip() for v in row.values()):
                     continue
-                items_to_add.append({
+                items_raw.append({
                     "month_period": row.get("Месяц") or row.get("month_period") or "Январь 2027 г.",
                     "order_no": row.get("№ п/п") or row.get("order_no") or "-",
-                    "title": title,
+                    "title": row.get("Наименование") or row.get("title") or "",
                     "date_range_text": row.get("Сроки") or row.get("date_range_text") or "",
                     "start_date": row.get("Дата начала") or row.get("start_date") or "",
                     "end_date": row.get("Дата окончания") or row.get("end_date") or "",
@@ -720,19 +1032,34 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 req = urllib.request.Request(url, headers={"Accept": "application/json"})
                 with urllib.request.urlopen(req, timeout=5) as resp:
                     payload = json.loads(resp.read().decode("utf-8"))
-                items_to_add = payload.get("items", payload if isinstance(payload, list) else [])
+                items_raw = payload.get("items", payload if isinstance(payload, list) else [])
             except Exception as exc:
                 self.send_json(502, {"error": f"Не удалось получить данные с внешнего API: {exc}"})
                 return
         elif mode == "json":
-            items_to_add = body.get("items") or []
+            items_raw = body.get("items") or []
+        else:
+            self.send_json(400, {"error": "Неподдерживаемый режим импорта"})
+            return
+
+        if not items_raw:
+            self.send_json(400, {"error": "Импортируемый источник не содержит мероприятий"})
+            return
+
+        validated_list: List[Dict[str, Any]] = []
+        for idx, it in enumerate(items_raw, start=1):
+            clean, err = validate_event_data(conn, it, user)
+            if err:
+                self.send_json(400, {"error": f"Ошибка в строке {idx}: {err}"})
+                return
+            validated_list.append(clean)
 
         inserted_ids = []
-        for it in items_to_add:
-            eid = self.insert_event(conn, it, status=target_status, source_type=f"{user['role']}_{mode}", user_id=user["id"])
+        for clean in validated_list:
+            eid = self.insert_validated_event(conn, clean, is_demo=False, status="pending_moderation", source_type=f"partner_{mode}", user_id=user["id"])
             inserted_ids.append(eid)
         conn.commit()
-        self.send_json(201, {"imported_count": len(inserted_ids), "ids": inserted_ids, "status": target_status})
+        self.send_json(201, {"imported_count": len(inserted_ids), "ids": inserted_ids, "status": "pending_moderation"})
 
     def handle_sync_companies(self, conn: sqlite3.Connection, body: Dict[str, Any]) -> None:
         source_url = (body.get("source_url") or "").strip()
@@ -743,19 +1070,20 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
 
         if source_url:
             try:
-                req = urllib.request.Request(source_url, headers={"User-Agent": "CyberShield55/1.0"})
+                req = urllib.request.Request(source_url, headers={"User-Agent": "CyberShield55/2.0"})
                 with urllib.request.urlopen(req, timeout=4) as resp:
                     raw_bytes = resp.read()
                 source_type = "external_url"
-                msg = f"Обновлено с внешнего источника {source_url}"
+                msg = f"Реестр обновлен с внешнего источника {source_url}"
             except Exception as exc:
-                msg = f"Внешний источник недоступен ({exc}) - выполнен fallback на локальный CSV реестр"
+                # Если внешний источник недоступен, безопасный fallback на локальный CSV
+                msg = f"Внешний источник недоступен ({exc}) - выполнен fallback на локальный реестр"
                 source_type = "csv_fallback"
 
-        if raw_bytes is None and csv_text:
-            raw_bytes = csv_text.encode("utf-8")
+        if raw_bytes is None and csv_text is not None:
+            raw_bytes = str(csv_text).encode("utf-8")
             source_type = "csv_upload"
-            msg = "Обновлено из загруженного пользователем CSV файла"
+            msg = "Реестр обновлен из загруженного CSV файла"
 
         if raw_bytes is None:
             if not CSV_REGISTRY_PATH.exists():
@@ -763,48 +1091,88 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 return
             raw_bytes = CSV_REGISTRY_PATH.read_bytes()
             if not msg:
-                msg = "Актуализировано из локального реестра ИТ-организаций"
+                msg = "Реестр актуализирован из локального федерального реестра"
 
-        total_lines = max(0, len(raw_bytes.splitlines()) - 1)
-        companies = parse_registry_csv(raw_bytes)
-        now_s = now_omst_str()
-        for c in companies:
-            conn.execute(
-                """
-                INSERT INTO it_companies (inn, registry_id, ogrn, ogrn_truncated, name, decision_date, decision_number, status, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(inn) DO UPDATE SET
-                    name = excluded.name,
-                    ogrn = excluded.ogrn,
-                    ogrn_truncated = excluded.ogrn_truncated,
-                    decision_date = excluded.decision_date,
-                    decision_number = excluded.decision_number,
-                    status = excluded.status,
-                    updated_at = excluded.updated_at
-                """,
-                (c["inn"], c["registry_id"], c["ogrn"], c["ogrn_truncated"], c["name"], c["decision_date"], c["decision_number"], c["status"], now_s),
-            )
-        conn.execute(
-            "INSERT INTO sync_log (source_type, source_url, total_scanned, omsk_active_count, message, synced_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (source_type, source_url or CSV_REGISTRY_PATH.name, total_lines, len(companies), msg, now_s),
-        )
-        conn.commit()
-        self.send_json(200, {
-            "source_type": source_type,
-            "total_scanned": total_lines,
-            "omsk_active_count": len(companies),
-            "message": msg,
-            "synced_at": now_s,
-        })
+        try:
+            res = apply_registry_sync(conn, raw_bytes, source_type, source_url or CSV_REGISTRY_PATH.name, msg)
+        except ValueError as exc:
+            # Никогда не затираем БД при ошибочном или невалидном источнике!
+            self.send_json(400, {"error": f"Невалидный источник реестра (действующие данные сохранены): {exc}"})
+            return
 
-    def handle_get_cyber_state(self, conn: sqlite3.Connection) -> None:
-        projects = [dict(r) for r in conn.execute("SELECT * FROM cyber_projects").fetchall()]
-        reports = [dict(r) for r in conn.execute("SELECT * FROM cyber_reports").fetchall()]
-        consents = [dict(r) for r in conn.execute("SELECT * FROM cyber_consents").fetchall()]
-        appeals = [dict(r) for r in conn.execute("SELECT * FROM ou_appeals").fetchall()]
+        self.send_json(200, res)
+
+    def handle_get_cyber_state(self, conn: sqlite3.Connection, user: Dict[str, Any]) -> None:
+        """Серверная изоляция данных рабочего контура строго по роли, владельцу и организации."""
+        role = user["role"]
+        uid = user["id"]
+        org = user["org_name"]
+
+        projects: List[Dict[str, Any]] = []
+        builds: List[Dict[str, Any]] = []
+        tasks: List[Dict[str, Any]] = []
+        handovers: List[Dict[str, Any]] = []
+        reports: List[Dict[str, Any]] = []
+        consents: List[Dict[str, Any]] = []
+        appeals: List[Dict[str, Any]] = []
+        stand_logs: List[Dict[str, Any]] = []
+
+        if role in ("admin", "moderator"):
+            projects = [dict(r) for r in conn.execute("SELECT * FROM cyber_projects").fetchall()]
+            builds = [dict(r) for r in conn.execute("SELECT * FROM cyber_builds ORDER BY id ASC").fetchall()]
+            tasks = [dict(r) for r in conn.execute("SELECT * FROM cyber_tasks").fetchall()]
+            handovers = [dict(r) for r in conn.execute("SELECT * FROM shift_handovers ORDER BY id DESC LIMIT 5").fetchall()]
+            reports = [dict(r) for r in conn.execute("SELECT * FROM cyber_reports").fetchall()]
+            appeals = [dict(r) for r in conn.execute("SELECT * FROM ou_appeals").fetchall()]
+            stand_logs = [dict(r) for r in conn.execute("SELECT * FROM cyber_stand_logs ORDER BY id DESC LIMIT 10").fetchall()]
+            if role == "admin":
+                consents = [dict(r) for r in conn.execute("SELECT * FROM cyber_consents").fetchall()]
+        elif role == "partner":
+            projects = [
+                dict(r) for r in conn.execute(
+                    "SELECT * FROM cyber_projects WHERE kind = 'polygon' AND (owner_user_id = ? OR owner_org = ?)",
+                    (uid, org),
+                ).fetchall()
+            ]
+            pids = [p["id"] for p in projects]
+            if pids:
+                ph = ",".join("?" for _ in pids)
+                builds = [dict(r) for r in conn.execute(f"SELECT * FROM cyber_builds WHERE project_id IN ({ph}) ORDER BY id ASC", pids).fetchall()]
+                reports = [dict(r) for r in conn.execute(f"SELECT * FROM cyber_reports WHERE kind = 'polygon' AND project_id IN ({ph})", pids).fetchall()]
+        elif role == "intern":
+            tasks = [
+                dict(r) for r in conn.execute(
+                    "SELECT * FROM cyber_tasks WHERE (bucket = 'available' AND blind_exam = 0) OR assigned_user_id = ?",
+                    (uid,),
+                ).fetchall()
+            ]
+            assigned_pids = sorted({t["project_id"] for t in tasks if t["project_id"]})
+            if assigned_pids:
+                ph = ",".join("?" for _ in assigned_pids)
+                projects = [dict(r) for r in conn.execute(f"SELECT * FROM cyber_projects WHERE id IN ({ph})", assigned_pids).fetchall()]
+                builds = [dict(r) for r in conn.execute(f"SELECT * FROM cyber_builds WHERE project_id IN ({ph}) ORDER BY id ASC", assigned_pids).fetchall()]
+            reports = [dict(r) for r in conn.execute("SELECT * FROM cyber_reports WHERE author_user_id = ?", (uid,)).fetchall()]
+            consents = [dict(r) for r in conn.execute("SELECT * FROM cyber_consents WHERE owner_user_id = ?", (uid,)).fetchall()]
+            stand_logs = [dict(r) for r in conn.execute("SELECT * FROM cyber_stand_logs WHERE user_id = ? ORDER BY id DESC LIMIT 10", (uid,)).fetchall()]
+        elif role == "org_admin":
+            appeals = [dict(r) for r in conn.execute("SELECT * FROM ou_appeals WHERE org_name = ?", (org,)).fetchall()]
+
+        for r in reports:
+            r["proofs"] = json.loads(r.pop("proofs_json", "[]") or "[]")
+            r["exam_rubric"] = json.loads(r.pop("rubric_json", "[]") or "[]")
         for a in appeals:
-            a["steps"] = json.loads(a.pop("steps_json", "[]"))
-        self.send_json(200, {"projects": projects, "reports": reports, "consents": consents, "appeals": appeals})
+            a["steps"] = json.loads(a.pop("steps_json", "[]") or "[]")
+
+        self.send_json(200, {
+            "projects": projects,
+            "builds": builds,
+            "tasks": tasks,
+            "handovers": handovers,
+            "reports": reports,
+            "consents": consents,
+            "appeals": appeals,
+            "stand_logs": stand_logs,
+        })
 
     def serve_static(self, req_path: str) -> None:
         clean = req_path.lstrip("/") or "index.html"
@@ -812,7 +1180,65 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
         if not str(target).startswith(str(APP_WEB_DIR.resolve())) or not target.is_file():
             target = APP_WEB_DIR / "index.html"
         mime, _ = mimetypes.guess_type(str(target))
-        self.send_bytes(200, target.read_bytes(), f"{mime or 'application/octet-stream'}; charset=utf-8" if (mime or "").startswith("text/") or target.suffix in (".js", ".css", ".html") else (mime or "application/octet-stream"))
+        self.send_bytes(
+            200,
+            target.read_bytes(),
+            f"{mime or 'application/octet-stream'}; charset=utf-8" if (mime or "").startswith("text/") or target.suffix in (".js", ".css", ".html") else (mime or "application/octet-stream"),
+        )
+
+
+def run_auto_registry_sync_once() -> None:
+    """Автоматическая фоновая актуализация реестра из CS_REGISTRY_SYNC_URL (с защитой от сбоя и fallback на CSV)."""
+    conn = get_conn()
+    try:
+        url = os.environ.get("CS_REGISTRY_SYNC_URL", "").strip()
+        raw_bytes = None
+        source_type = "auto_sync_local"
+        msg = "Автоматическая проверка актуальности реестра выполнена"
+
+        if url:
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "CyberShield55-AutoSync/2.0"})
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    raw_bytes = resp.read()
+                source_type = "auto_sync_url"
+                msg = f"Автоматическое обновление с {url}"
+            except Exception as exc:
+                msg = f"Автосинхронизация: источник {url} недоступен ({exc}), сохранены проверенные данные"
+                conn.execute(
+                    "INSERT INTO sync_log (source_type, source_url, total_scanned, omsk_active_count, excluded_count, message, synced_at) VALUES (?, ?, 0, (SELECT COUNT(*) FROM it_companies WHERE status = 'Действует'), 0, ?, ?)",
+                    ("auto_sync_error", url, msg, now_omst_str()),
+                )
+                conn.commit()
+                return
+
+        if raw_bytes is None and CSV_REGISTRY_PATH.exists():
+            raw_bytes = CSV_REGISTRY_PATH.read_bytes()
+
+        if raw_bytes:
+            try:
+                apply_registry_sync(conn, raw_bytes, source_type, url or CSV_REGISTRY_PATH.name, msg)
+            except ValueError as exc:
+                conn.execute(
+                    "INSERT INTO sync_log (source_type, source_url, total_scanned, omsk_active_count, excluded_count, message, synced_at) VALUES (?, ?, 0, (SELECT COUNT(*) FROM it_companies WHERE status = 'Действует'), 0, ?, ?)",
+                    ("auto_sync_invalid", url or CSV_REGISTRY_PATH.name, str(exc), now_omst_str()),
+                )
+                conn.commit()
+    finally:
+        conn.close()
+
+
+def start_autosync_worker(stop_event: threading.Event) -> None:
+    interval = max(300, parse_int(os.environ.get("CS_SYNC_INTERVAL_SEC", "21600"), 21600))
+
+    def _loop() -> None:
+        # Первая фоновая проверка при старте сервера
+        run_auto_registry_sync_once()
+        while not stop_event.wait(interval):
+            run_auto_registry_sync_once()
+
+    t = threading.Thread(target=_loop, name="RegistryAutoSyncWorker", daemon=True)
+    t.start()
 
 
 def run_server(port: int = 8080, host: str = "127.0.0.1") -> None:
@@ -821,15 +1247,20 @@ def run_server(port: int = 8080, host: str = "127.0.0.1") -> None:
     seed_database(conn)
     conn.close()
 
+    stop_ev = threading.Event()
+    start_autosync_worker(stop_ev)
+
     httpd = ThreadingHTTPServer((host, port), CyberShieldHandler)
-    print(f"КиберЩит-55 (Модули А-Г + Д) запущен: http://{host}:{port}")
+    print(f"КиберЩит-55 запущен: http://{host}:{port}")
     print("Учетные записи по умолчанию:")
-    print("  Администратор : admin / Admin2026!")
-    print("  Модератор / L2: moderator / Moder2026!")
-    print("  Партнер       : partner / Partner2026!")
-    print("  Стажер L1     : intern / Intern2026!")
+    print("  Администратор      : admin / Admin2026!")
+    print("  Модератор / L2     : moderator / Moder2026!")
+    print("  Партнер            : partner / Partner2026!")
+    print("  Стажер L1          : intern / Intern2026!")
+    print("  Администратор ОУ-15: ou_admin / OmskOu2026!")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         print("\nОстановка сервера...")
+        stop_ev.set()
         httpd.server_close()

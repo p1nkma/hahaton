@@ -1,6 +1,5 @@
-"""Инициализация SQLite, парсинг реестра ИТ-организаций и календарного плана,
-нормализованный математический рейтинг ИТ-компаний Омской области
-и серверное хранение состояний «КиберЩит-55» (W1-W5).
+"""Инициализация SQLite, строгий парсинг реестра ИТ-организаций и календарного плана,
+нормализованный рейтинг ИТ-компаний с учетом только прошедших дней и серверное хранение W1-W5.
 """
 
 import csv
@@ -59,7 +58,6 @@ def sanitize_ogrn(raw: str) -> Tuple[str, int]:
 
 
 def parse_appendix1_dates(month_period: str, date_range_text: str) -> Tuple[str, str, int]:
-    """Преобразует текстовые сроки календарного плана в (start_date, end_date, duration_days)."""
     months_ru = {
         "январ": 1, "феврал": 2, "март": 3, "апрел": 4, "ма": 5, "июн": 6,
         "июл": 7, "август": 8, "сентябр": 9, "октябр": 10, "ноябр": 11, "декабр": 12
@@ -144,26 +142,48 @@ def split_audiences(participants_text: str) -> List[str]:
 
 
 def parse_registry_csv(csv_bytes: bytes) -> List[Dict[str, Any]]:
-    """Читает федеральный реестр, выбирает Омскую область (ИНН 55*) со статусом 'Действует'."""
+    """Строго валидирует и читает CSV реестра ИТ-организаций.
+    При невалидном формате или отсутствии обязательных колонок выбрасывает ValueError.
+    Выбирает действующие организации Омской области (ИНН 55*, статус 'Действует').
+    """
+    if not csv_bytes or len(csv_bytes.strip()) < 10:
+        raise ValueError("Пустой файл реестра")
+
     text = None
     for enc in ("utf-8-sig", "cp1251", "utf-8"):
         try:
             candidate = csv_bytes.decode(enc)
-            if "INN" in candidate and ("Действует" in candidate or "Аннулирована" in candidate):
+            lines = candidate.splitlines()
+            if lines and ("INN" in lines[0] or "inn" in lines[0]) and ("Status" in lines[0] or "status" in lines[0]):
                 text = candidate
                 break
         except UnicodeDecodeError:
             continue
-    if text is None:
-        text = csv_bytes.decode("cp1251", errors="replace")
 
-    delimiter = ";" if text.count(";") >= text.count(",") else ","
-    reader = csv.DictReader(text.splitlines(), delimiter=delimiter)
+    if text is None:
+        raise ValueError("Невалидный формат реестра: отсутствуют обязательные заголовки INN и Status")
+
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    if len(lines) < 2:
+        raise ValueError("Файл реестра не содержит строк данных")
+
+    header_line = lines[0]
+    delimiter = ";" if header_line.count(";") >= header_line.count(",") else ","
+    reader = csv.DictReader(lines, delimiter=delimiter)
+    fieldnames_norm = {fn.strip().lower() for fn in (reader.fieldnames or [])}
+    if "inn" not in fieldnames_norm or "status" not in fieldnames_norm or not ({"name_organization", "name"} & fieldnames_norm):
+        raise ValueError("В структуре CSV отсутствуют обязательные колонки INN, Status или Name_Organization")
+
     out: List[Dict[str, Any]] = []
     seen_inn = set()
+    total_rows = 0
     for row in reader:
+        total_rows += 1
         inn = (row.get("INN") or row.get("inn") or "").strip()
         status = (row.get("Status") or row.get("status") or "").strip()
+        name = (row.get("Name_Organization") or row.get("name") or "").strip().strip('"')
+        if not inn or not name:
+            continue
         if not inn.startswith("55") or status != "Действует" or inn in seen_inn:
             continue
         seen_inn.add(inn)
@@ -173,12 +193,15 @@ def parse_registry_csv(csv_bytes: bytes) -> List[Dict[str, Any]]:
             "inn": inn,
             "ogrn": ogrn_clean,
             "ogrn_truncated": ogrn_truncated,
-            "name": (row.get("Name_Organization") or row.get("name") or "").strip().strip('"'),
+            "name": name,
             "decision_date": (row.get("Date_Decision") or row.get("decision_date") or "").strip(),
             "decision_number": (row.get("Number_Decision") or row.get("decision_number") or "").strip(),
             "date_change": (row.get("Date_Change") or "").strip(),
             "status": status,
         })
+
+    if total_rows == 0:
+        raise ValueError("В файле реестра отсутствуют корректные записи")
     return out
 
 
@@ -236,6 +259,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
             source_url TEXT,
             total_scanned INTEGER NOT NULL,
             omsk_active_count INTEGER NOT NULL,
+            excluded_count INTEGER NOT NULL DEFAULT 0,
             message TEXT NOT NULL,
             synced_at TEXT NOT NULL
         );
@@ -261,33 +285,82 @@ def init_schema(conn: sqlite3.Connection) -> None:
             created_at TEXT NOT NULL
         );
 
-        -- Таблицы рабочей среды «КиберЩит-55» (Полигон, AI-SOC, 152-ФЗ, Кабинет ОУ)
+        -- Персистентный контур «КиберЩит-55» (W1-W5)
         CREATE TABLE IF NOT EXISTS cyber_projects (
             id TEXT PRIMARY KEY,
             title TEXT NOT NULL,
             owner_org TEXT NOT NULL,
+            owner_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
             kind TEXT NOT NULL CHECK (kind IN ('polygon', 'soc')),
             runtime_type TEXT NOT NULL,
             target_url TEXT NOT NULL,
             is_nda INTEGER NOT NULL DEFAULT 0,
             latest_version TEXT NOT NULL,
             latest_sha256 TEXT NOT NULL,
+            sha256_is_demo INTEGER NOT NULL DEFAULT 0,
+            build_status TEXT NOT NULL DEFAULT 'tested_with_defects' CHECK (build_status IN ('unverified', 'tested_with_defects', 'clean_retested', 'passport_issued')),
             open_crit INTEGER NOT NULL DEFAULT 0,
             open_high INTEGER NOT NULL DEFAULT 0,
+            retested_at TEXT DEFAULT NULL,
+            retested_run_id TEXT DEFAULT NULL,
             passport_issued INTEGER NOT NULL DEFAULT 0
+        );
+
+        CREATE TABLE IF NOT EXISTS cyber_builds (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_id TEXT NOT NULL REFERENCES cyber_projects(id) ON DELETE CASCADE,
+            version TEXT NOT NULL,
+            sha256 TEXT NOT NULL,
+            sha256_is_demo INTEGER NOT NULL DEFAULT 0,
+            build_status TEXT NOT NULL DEFAULT 'unverified',
+            open_crit INTEGER NOT NULL DEFAULT 0,
+            open_high INTEGER NOT NULL DEFAULT 0,
+            run_id TEXT DEFAULT NULL,
+            uploaded_at TEXT NOT NULL,
+            UNIQUE (project_id, version)
+        );
+
+        CREATE TABLE IF NOT EXISTS cyber_tasks (
+            id TEXT PRIMARY KEY,
+            bucket TEXT NOT NULL CHECK (bucket IN ('available', 'mine', 'closed')),
+            kind TEXT NOT NULL,
+            project_id TEXT REFERENCES cyber_projects(id) ON DELETE CASCADE,
+            chat_id TEXT,
+            title TEXT NOT NULL,
+            project_name TEXT NOT NULL,
+            version TEXT NOT NULL,
+            sla_note TEXT NOT NULL,
+            ttl_hours INTEGER NOT NULL DEFAULT 24,
+            blind_exam INTEGER NOT NULL DEFAULT 0,
+            assigned_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            assigned_name TEXT DEFAULT NULL,
+            claimed_at TEXT DEFAULT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS shift_handovers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            shift_name TEXT NOT NULL,
+            canary_miss_count INTEGER NOT NULL DEFAULT 0,
+            notes TEXT NOT NULL,
+            receipt_id TEXT DEFAULT NULL,
+            accepted_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            accepted_at TEXT DEFAULT NULL
         );
 
         CREATE TABLE IF NOT EXISTS cyber_reports (
             id TEXT PRIMARY KEY,
             project_id TEXT NOT NULL REFERENCES cyber_projects(id),
+            author_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
             build_version TEXT NOT NULL,
             title TEXT NOT NULL,
             kind TEXT NOT NULL,
-            status TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('draft', 'submitted', 'returned', 'approved')),
             author_name TEXT NOT NULL,
             summary TEXT NOT NULL,
             remediation TEXT NOT NULL,
             mentor_comment TEXT NOT NULL DEFAULT '',
+            proofs_json TEXT NOT NULL DEFAULT '[]',
+            rubric_json TEXT NOT NULL DEFAULT '[]',
             exam_score INTEGER DEFAULT NULL,
             l2_2_verified INTEGER NOT NULL DEFAULT 0,
             scos_exported INTEGER NOT NULL DEFAULT 0
@@ -295,6 +368,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
 
         CREATE TABLE IF NOT EXISTS cyber_consents (
             id TEXT PRIMARY KEY,
+            owner_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
             employer_code TEXT NOT NULL,
             employer_name TEXT NOT NULL,
             scope TEXT NOT NULL,
@@ -304,12 +378,26 @@ def init_schema(conn: sqlite3.Connection) -> None:
 
         CREATE TABLE IF NOT EXISTS ou_appeals (
             id TEXT PRIMARY KEY,
+            org_name TEXT NOT NULL,
             title TEXT NOT NULL,
             severity TEXT NOT NULL,
             steps_json TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'active',
             confirm_msg_id TEXT DEFAULT NULL,
+            confirmed_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
             confirmed_at TEXT DEFAULT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS cyber_stand_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_id TEXT NOT NULL,
+            user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            preset TEXT NOT NULL,
+            method TEXT NOT NULL,
+            path TEXT NOT NULL,
+            status_text TEXT NOT NULL,
+            response_body TEXT NOT NULL,
+            created_at TEXT NOT NULL
         );
         """
     )
@@ -332,6 +420,8 @@ def seed_database(conn: sqlite3.Connection) -> None:
                 (uname, hash_password(pwd), fname, role, org, inn, now_str),
             )
 
+    user_ids = {r["username"]: r["id"] for r in conn.execute("SELECT id, username FROM users").fetchall()}
+
     if conn.execute("SELECT COUNT(*) FROM rating_weights").fetchone()[0] == 0:
         conn.execute(
             """
@@ -344,26 +434,23 @@ def seed_database(conn: sqlite3.Connection) -> None:
     if conn.execute("SELECT COUNT(*) FROM it_companies").fetchone()[0] == 0 and CSV_REGISTRY_PATH.exists():
         raw_bytes = CSV_REGISTRY_PATH.read_bytes()
         companies = parse_registry_csv(raw_bytes)
-        mentors_inn = {"5504087176", "5504158130", "5506187793", "5528200624", "5503226846", "5504224369"}
         for c in companies:
             conn.execute(
                 """
                 INSERT INTO it_companies (inn, registry_id, ogrn, ogrn_truncated, name, decision_date, decision_number, status, cyber_mentorship, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
                 """,
                 (
                     c["inn"], c["registry_id"], c["ogrn"], c["ogrn_truncated"], c["name"],
-                    c["decision_date"], c["decision_number"], c["status"],
-                    1 if c["inn"] in mentors_inn else 0, now_str
+                    c["decision_date"], c["decision_number"], c["status"], now_str
                 ),
             )
         conn.execute(
-            "INSERT INTO sync_log (source_type, source_url, total_scanned, omsk_active_count, message, synced_at) VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO sync_log (source_type, source_url, total_scanned, omsk_active_count, excluded_count, message, synced_at) VALUES (?, ?, ?, ?, 0, ?, ?)",
             ("csv_local", str(CSV_REGISTRY_PATH.name), 32479, len(companies), "Начальная загрузка из федерального реестра ИТ-организаций", now_str),
         )
 
     if conn.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 0:
-        # Демонстрационные мероприятия 2025-2027 гг. (явно помечены is_demo = 1, чтобы не выдавать вымышленные участия за официальный факт)
         demo_events = [
             ("Д-1", "Декабрь 2025 г.", "Зимний хакатон по веб-архитектуре для СПО (демо)", "20 - 22 декабря 2025 г.", "2025-12-20", "2025-12-22", 3,
              "Студенты СПО/ПОО, студенты вузов", "Демонстрационная запись прошедшего хакатона по проектированию сервисов.",
@@ -415,7 +502,6 @@ def seed_database(conn: sqlite3.Connection) -> None:
                 (*row, now_str),
             )
 
-        # Официальные 17 мероприятий плана 2027-2028 гг. (is_demo = 0, без приписывания сторонним компаниям)
         if APPENDIX1_PATH.exists():
             app1 = json.loads(APPENDIX1_PATH.read_text(encoding="utf-8"))
             for ev in app1:
@@ -433,46 +519,98 @@ def seed_database(conn: sqlite3.Connection) -> None:
                 )
 
     if conn.execute("SELECT COUNT(*) FROM cyber_projects").fetchone()[0] == 0:
+        p_uid = user_ids.get("partner")
         conn.executemany(
-            "INSERT INTO cyber_projects (id, title, owner_org, kind, runtime_type, target_url, is_nda, latest_version, latest_sha256, open_crit, open_high, passport_issued) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            """
+            INSERT INTO cyber_projects (id, title, owner_org, owner_user_id, kind, runtime_type, target_url, is_nda, latest_version, latest_sha256, sha256_is_demo, build_status, open_crit, open_high, retested_run_id, passport_issued)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, 0)
+            """,
             [
-                ("proj-portal", "Портал колледжа", "Омский авиационный колледж", "polygon", "URL + Docker", "https://sandbox-portal.omsk-edu.local", 0, "v1.2", "3a7bd3e2a901...dd4f1b", 1, 1, 0),
-                ("proj-ou15", "ОУ-015 · Школа N15", "БОЕУ г. Омска Школа N15", "soc", "SIEM/EDR Шлюз", "sensor://gw-ou15.omsk-edu.local:514", 0, "Шлюз ОУ-015", "9c40ef11b208...88a30d", 1, 0, 0),
-                ("proj-bot", "Чат-бот аптеки (NDA)", "ООО СибМедСервис", "polygon", "Docker-контейнер", "docker://omsk-med/pharmacy-bot:1.0", 1, "v1.0", "7f12bc8941c0...520e91", 0, 0, 0),
+                ("proj-portal", "Портал колледжа", "ООО «Сатори Партнер»", p_uid, "polygon", "URL + Docker", "https://sandbox-portal.omsk-edu.local", 0, "v1.2", "3a7bd3e2a901...dd4f1b", "tested_with_defects", 1, 1, "#ПР-094"),
+                ("proj-ou15", "ОУ-015 · Школа N15", "БОЕУ г. Омска Школа N15 (ОУ-015)", user_ids.get("ou_admin"), "soc", "SIEM/EDR Шлюз", "sensor://gw-ou15.omsk-edu.local:514", 0, "Шлюз ОУ-015", "9c40ef11b208...88a30d", "tested_with_defects", 1, 0, "#И-1042"),
+                ("proj-bot", "Чат-бот аптеки (NDA)", "ООО «Сатори Партнер»", p_uid, "polygon", "Docker-контейнер", "docker://omsk-med/pharmacy-bot:1.0", 1, "v1.0", "7f12bc8941c0...520e91", "unverified", 0, 0, None),
             ],
         )
         conn.executemany(
-            "INSERT INTO cyber_reports (id, project_id, build_version, title, kind, status, author_name, summary, remediation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO cyber_builds (project_id, version, sha256, sha256_is_demo, build_status, open_crit, open_high, run_id, uploaded_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)",
             [
-                ("rep-portal-auth", "proj-portal", "v1.2", "Отчет по проверке Портала колледжа", "polygon", "draft", "Антон Петров (L1)",
+                ("proj-portal", "v1.2", "3a7bd3e2a901...dd4f1b", "tested_with_defects", 1, 1, "#ПР-094", "16.12 08:40"),
+                ("proj-ou15", "Шлюз ОУ-015", "9c40ef11b208...88a30d", "tested_with_defects", 1, 0, "#И-1042", "16.12 09:05"),
+                ("proj-bot", "v1.0", "7f12bc8941c0...520e91", "unverified", 0, 0, None, "15.12 18:10"),
+            ],
+        )
+        i_uid = user_ids.get("intern")
+        conn.executemany(
+            """
+            INSERT INTO cyber_tasks (id, bucket, kind, project_id, chat_id, title, project_name, version, sla_note, ttl_hours, blind_exam, assigned_user_id, assigned_name, claimed_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                ("t-204", "available", "polygon", "proj-bot", "chat-new-proj", "Аудит системного промпта чат-бота", "Чат-бот аптеки (NDA)", "v1.0", "Бронь на 24 ч", 24, 0, None, None, None),
+                ("t-209", "available", "soc", "proj-ou15", None, "Разбор всплеска 401 на LDAP-прокси", "Лицей N64 (ОУ-064)", "Шлюз ОУ-064", "Реакция 30 мин", 24, 0, None, None, None),
+                ("t-mine-1", "mine", "polygon", "proj-portal", "chat-portal-auth", "Аудит авторизации и расписания", "Портал колледжа", "v1.2", "Бронь 24 ч", 21, 0, i_uid, "Петров Антон Игоревич", now_str),
+                ("t-mine-2", "mine", "soc", "proj-ou15", "chat-soc-1042", "И-1042 · Сбой входа /auth", "ОУ-015 · Школа N15", "Шлюз ОУ-015", "Бронь 24 ч", 19, 0, i_uid, "Петров Антон Игоревич", now_str),
+                ("t-exam-1049", "mine", "exam", "proj-ou15", "chat-soc-1049", "И-1049 · Контрольный разбор SSH (У-004)", "Зачет без ИИ (blind_no_ai)", "У-004 · Зачет", "Зачетное задание", 6, 1, i_uid, "Петров Антон Игоревич", now_str),
+            ],
+        )
+        conn.execute(
+            "INSERT INTO shift_handovers (shift_name, canary_miss_count, notes) VALUES (?, 1, ?)",
+            ("Смена N1 -> Смена N2", "Зафиксирован 1 пропуск контрольного маяка S40 в ОУ-015 (canary-ou15-02). Закрытие смены возможно после проверки журнала и оформления квитанции."),
+        )
+        default_rubric = json.dumps([
+            {"id": "c1", "label": "Определен вектор атаки по сырым логам без ИИ", "checked": True},
+            {"id": "c2", "label": "Указан источник и затронутый узел", "checked": True},
+            {"id": "c3", "label": "Соблюдено обезличивание при фиксации фактов", "checked": True},
+            {"id": "c4", "label": "Предложен корректный способ устранения", "checked": True},
+            {"id": "c5", "label": "Обоснован приоритет реагирования", "checked": True},
+            {"id": "c6", "label": "Проверены возможные побочные эффекты", "checked": False},
+        ], ensure_ascii=False)
+        conn.executemany(
+            """
+            INSERT INTO cyber_reports (id, project_id, author_user_id, build_version, title, kind, status, author_name, summary, remediation, proofs_json, rubric_json, exam_score)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                ("rep-portal-auth", "proj-portal", i_uid, "v1.2", "Отчет по проверке Портала колледжа", "polygon", "draft", "Антон Петров (L1)",
                  "На сборке v1.2 воспроизведены две уязвимости: подпись JWT с alg=none и IDOR в выдаче расписания.",
-                 "1) Заменить jwt.decode на jwt.verify(..., { algorithms: ['HS256'] }). 2) В routes/schedule.ts добавить проверку req.user.groupId."),
-                ("rep-soc-1042", "proj-ou15", "Шлюз ОУ-015", "Разбор инцидента И-1042 (ОУ-015 · /auth)", "soc", "submitted", "Антон Петров (L1)",
+                 "1) Заменить jwt.decode на jwt.verify(..., { algorithms: ['HS256'] }). 2) В routes/schedule.ts добавить проверку req.user.groupId.",
+                 json.dumps([
+                     {"id": "pr-1", "label": "PoC F-01: GET /api/group/14 (HTTP 200)", "included": True},
+                     {"id": "pr-2", "label": "Дифф патча routes/schedule.ts:61", "included": True},
+                     {"id": "pr-3", "label": "PoC F-02: POST /api/admin/users alg=none", "included": True}
+                 ], ensure_ascii=False), "[]", None),
+                ("rep-soc-1042", "proj-ou15", i_uid, "Шлюз ОУ-015", "Разбор инцидента И-1042 (ОУ-015 · /auth)", "soc", "submitted", "Антон Петров (L1)",
                  "Массовые ошибки 502 на маршруте /auth вызваны истечением срока действия TLS-сертификата. Инструкция из 3 шагов передана в ОУ-015.",
-                 "Перевыпуск TLS через update-cert.sh, reload nginx и автосверка порта 443."),
-                ("rep-exam-1049", "proj-ou15", "У-004 · Зачет", "Зачетная работа И-1049 (режим blind_no_ai)", "exam", "submitted", "Антон Петров (L1)",
+                 "Перевыпуск TLS через update-cert.sh, reload nginx и автосверка порта 443.",
+                 json.dumps([
+                     {"id": "pr-s1", "label": "Лог proxy-ou15: 4x HTTP 502 SSL_cert_expired [PII: masked]", "included": True},
+                     {"id": "pr-s2", "label": "Отметка контрольного маяка S40 (canary-ou15-02)", "included": True}
+                 ], ensure_ascii=False), "[]", None),
+                ("rep-exam-1049", "proj-ou15", i_uid, "У-004 · Зачет", "Зачетная работа И-1049 (режим blind_no_ai)", "exam", "submitted", "Антон Петров (L1)",
                  "По сырым логам ssh-u004 зафиксировано 27 попыток перебора пароля root/admin с адреса 198.51.100.77.",
-                 "Включить PasswordAuthentication no и настроить fail2ban."),
+                 "Включить PasswordAuthentication no и настроить fail2ban.",
+                 json.dumps([{"id": "pr-e1", "label": "Сырой лог ssh-u004: 27 попыток SSH brute [PII: masked]", "included": True}], ensure_ascii=False),
+                 default_rubric, 5),
             ],
         )
         conn.executemany(
-            "INSERT INTO cyber_consents (id, employer_code, employer_name, scope, granted, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO cyber_consents (id, owner_user_id, employer_code, employer_name, scope, granted, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
             [
-                ("c-r04-profile", "Р-04", "ООО «Сатори Партнер»", "Профиль, вуз и статус допуска к смене (152-ФЗ)", 1, now_str),
-                ("c-r04-cases", "Р-04", "ООО «Сатори Партнер»", "Ссылки на подтвержденные разборы (без NDA)", 1, now_str),
-                ("c-r02-backlog", "Р-02", "ООО «Скайскор»", "Обезличенная статистика закрытых инцидентов", 0, now_str),
+                ("c-r04-profile", i_uid, "Р-04", "ООО «Сатори Партнер»", "Профиль, вуз и статус допуска к смене (152-ФЗ)", 1, now_str),
+                ("c-r04-cases", i_uid, "Р-04", "ООО «Сатори Партнер»", "Ссылки на подтвержденные разборы (без NDA)", 1, now_str),
+                ("c-r02-backlog", i_uid, "Р-02", "ООО «Скайскор»", "Обезличенная статистика закрытых инцидентов", 0, now_str),
             ],
         )
         conn.executemany(
-            "INSERT INTO ou_appeals (id, title, severity, steps_json, status) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO ou_appeals (id, org_name, title, severity, steps_json, status) VALUES (?, ?, ?, ?, ?, ?)",
             [
-                ("И-1042", "Ошибка входа на сайт школы (/auth возвращает 502)", "Критичный сбой сервиса",
+                ("И-1042", "БОЕУ г. Омска Школа N15 (ОУ-015)", "Ошибка входа на сайт школы (/auth возвращает 502)", "Критичный сбой сервиса",
                  json.dumps([
                      "Проверьте срок сертификата на шлюзе /etc/nginx/ssl/ou15.",
                      "Выполните sudo /usr/local/bin/update-cert.sh && sudo systemctl reload nginx.",
                      "Убедитесь, что /auth открывается по https, и нажмите «Подтвердить выполнение»."
                  ], ensure_ascii=False), "active"),
-                ("И-1051", "Отключить парольный вход SSH на резервном сервере", "Рекомендация защиты",
+                ("И-1051", "БОЕУ г. Омска Школа N15 (ОУ-015)", "Отключить парольный вход SSH на резервном сервере", "Рекомендация защиты",
                  json.dumps([
                      "Убедитесь, что SSH-ключ администратора добавлен в ~/.ssh/authorized_keys.",
                      "В /etc/ssh/sshd_config укажите PasswordAuthentication no и перезапустите ssh.",
@@ -486,8 +624,9 @@ def seed_database(conn: sqlite3.Connection) -> None:
 
 def compute_company_ratings(conn: sqlite3.Connection, ref_date: Optional[dt.date] = None) -> List[Dict[str, Any]]:
     """Нормализованный (0..100) алгоритм рейтинга омских ИТ-компаний.
-    Баллы начисляются только за фактически начатые/проведенные мероприятия (start_date <= today).
-    Стаж аккредитации рассчитывается строго по дате решения об аккредитации (Date_Decision).
+    - Будущие еще не начавшиеся мероприятия (start_date > today) не учитываются.
+    - Для текущего незавершившегося мероприятия начисляются только фактически прошедшие дни до today включительно.
+    - Стаж аккредитации рассчитывается строго по дате решения об аккредитации (Date_Decision).
     """
     today = ref_date or dt.date.today()
     today_iso = today.isoformat()
@@ -520,22 +659,28 @@ def compute_company_ratings(conn: sqlite3.Connection, ref_date: Optional[dt.date
 
         for ev in c_events:
             sd_str = ev["start_date"]
+            ed_str = ev["end_date"] or sd_str
             try:
                 sd = dt.date.fromisoformat(sd_str)
+                ed = dt.date.fromisoformat(ed_str)
             except Exception:
                 continue
 
             if sd_str > today_iso:
-                # Будущие еще не проведенные мероприятия НЕ учитываются в рейтинге!
                 planned_events += 1
                 continue
 
-            days = int(ev.get("duration_days") or 1)
+            # Учитываем только фактически прошедшие к дате расчета дни
+            eff_end = min(ed, today)
+            elapsed_days = max(1, (eff_end - sd).days + 1)
             total_events += 1
-            total_days += days
-            if year_ago <= sd <= today:
+            total_days += elapsed_days
+
+            if eff_end >= year_ago and sd <= today:
                 recent_year_events += 1
-                recent_year_days += days
+                win_start = max(sd, year_ago)
+                recent_year_days += max(1, (eff_end - win_start).days + 1)
+
             for a in split_audiences(ev.get("participants", "")):
                 audiences_set.add(a)
 
@@ -558,7 +703,6 @@ def compute_company_ratings(conn: sqlite3.Connection, ref_date: Optional[dt.date
             "tenure_years": tenure_years,
         })
 
-    # Находим максимумы для нормализации [0..1] по пулу компаний региона
     max_e = max([x["total_events"] for x in raw_items] + [1])
     max_e12 = max([x["recent_year_events"] for x in raw_items] + [1])
     max_d = max([x["total_days"] for x in raw_items] + [1])
@@ -608,4 +752,4 @@ if __name__ == "__main__":
     init_schema(cn)
     seed_database(cn)
     rated = compute_company_ratings(cn)
-    print(f"DB initialized: companies={len(rated)}, top10={[(r['rank'], r['inn'], r['score'], r['recent_year_events'], r['total_days']) for r in rated[:10]]}")
+    print(f"DB initialized: companies={len(rated)}, top10={[(r['rank'], r['inn'], r['score'], r['recent_year_days']) for r in rated[:5]]}")

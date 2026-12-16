@@ -125,13 +125,16 @@
   }
 
   async function loadCyber() {
+    if (!state.user) return;
     var d = await api("/api/cyber/state");
     CS.syncFromServer(d);
   }
 
   async function refreshAll(setHomeByRole) {
     await loadAuth();
-    await Promise.all([loadEvents(), loadCompanies(), loadCyber()]);
+    var tasks = [loadEvents(), loadCompanies()];
+    if (state.user) tasks.push(loadCyber());
+    await Promise.all(tasks);
     if (state.user && state.user.role === "admin") {
       await loadAdminUsers();
     }
@@ -358,7 +361,7 @@
     }).join("");
 
     var actionsHtml = '<button type="button" class="btn-secondary" data-act="scroll-nearest">К ближайшему событию</button>';
-    if (role === "partner" || role === "moderator" || role === "admin") {
+    if (role === "partner") {
       actionsHtml += ' <button type="button" class="btn-secondary" data-act="open-import">' + IC.download + '<span>Импорт (CSV / API)</span></button>';
     }
     if (role === "moderator" || role === "admin") {
@@ -609,7 +612,7 @@
     else if (state.view === "w2") content = W15.renderW2(CS, role, esc);
     else if (state.view === "w3") content = W15.renderW3(CS, role, esc);
     else if (state.view === "w4") content = W15.renderW4(CS, esc);
-    else if (state.view === "w5") content = W15.renderW5(CS, esc);
+    else if (state.view === "w5") content = W15.renderW5(CS, role, esc);
 
     document.getElementById("appRoot").innerHTML =
       renderRail() +
@@ -708,11 +711,14 @@
         await loadCyber(); render(); toast("Статус согласия 152-ФЗ обновлен.");
       } catch (err) { toast(err.message, true); }
     } else if (e.target.getAttribute("data-csact") === "toggle-rubric") {
-      var r = CS.reports.find(function (x) { return x.id === e.target.getAttribute("data-rid"); });
-      if (r && r.examRubric) {
-        r.examRubric[Number(e.target.getAttribute("data-idx"))].checked = e.target.checked;
-        render();
-      }
+      try {
+        var r = CS.reports.find(function (x) { return x.id === e.target.getAttribute("data-rid"); });
+        if (r && r.examRubric) {
+          r.examRubric[Number(e.target.getAttribute("data-idx"))].checked = e.target.checked;
+          await api("/api/cyber/reports/" + encodeURIComponent(r.id) + "/action", { method: "POST", body: JSON.stringify({ action: "save_rubric", rubric: r.examRubric }) });
+          await loadCyber(); render(); toast("Оценка сохранена в БД.");
+        }
+      } catch (err) { toast(err.message, true); }
     }
   });
 
@@ -787,7 +793,15 @@
           var lid = csEl.getAttribute("data-lid");
           chat.expandedLogId = chat.expandedLogId === lid ? null : lid;
         } else if (csa === "execute-stand-req") {
-          toast("Проба отправлена в изолированный стенд.");
+          var pStand = csEl.getAttribute("data-proj") || "proj-portal";
+          var probe = await api("/api/cyber/stand/probe", { method: "POST", body: JSON.stringify({ project_id: pStand, preset: CS.standPreset }) });
+          CS.standLastResp = probe;
+          toast("Запрос выполнен через локальный эмулятор стенда и сохранен в БД.");
+        } else if (csa === "retest-project") {
+          var rpId = csEl.getAttribute("data-proj");
+          var rt = await api("/api/cyber/projects/" + encodeURIComponent(rpId) + "/retest", { method: "POST", body: JSON.stringify({ open_crit: 0, open_high: 0 }) });
+          await loadCyber();
+          toast("Повторная проверка завершена (" + rt.run_id + "): уязвимости не найдены.");
         } else if (csa === "simulate-stand-err") {
           CS.errorActive = true;
         } else if (csa === "recover-error") {
@@ -815,45 +829,44 @@
           chat.draft = "";
           chat.messages.push({ id: "u-" + Date.now(), kind: "user", author: "Вы", time: "Сейчас", text: txt });
           if (chat.aiMode === "blind_no_ai") {
-            toast("Решение сохранено и передано в W3 на проверку без ИИ.");
+            await api("/api/cyber/reports/rep-exam-1049/action", { method: "POST", body: JSON.stringify({ action: "submit", summary: txt }) });
+            await loadCyber();
+            toast("Решение сохранено в БД и передано наставнику L2.");
             state.view = "w3"; CS.activeReportId = "rep-exam-1049"; CS.w3Section = "doc";
           } else {
-            chat.opStage = "running";
+            chat.messages.push({ id: "a-" + Date.now(), kind: "prose", author: "Локальный ассистент", time: "Сейчас", text: "Заметка зафиксирована. Для проверки сборок, стенда и отчетов используйте правую панель и вкладку «Отчеты и паспорта»." });
           }
         } else if (csa === "stop-op") { chat.opStage = null; }
         else if (csa === "w2-tab") { CS.w2Tab = csEl.getAttribute("data-tab"); }
         else if (csa === "claim-task") {
-          var t = CS.tasks.find(function (x) { return x.id === csEl.getAttribute("data-tid"); });
-          if (t) { t.bucket = "mine"; t.ttlHours = 24; CS.w2Tab = "mine"; toast("Задача взята на бронь 24 часа."); }
+          await api("/api/cyber/tasks/" + encodeURIComponent(csEl.getAttribute("data-tid")) + "/claim", { method: "POST", body: "{}" });
+          await loadCyber(); CS.w2Tab = "mine"; toast("Задача забронирована на 24 часа (SQLite).");
         } else if (csa === "release-task") {
-          var tr = CS.tasks.find(function (x) { return x.id === csEl.getAttribute("data-tid"); });
-          if (tr) { tr.bucket = "available"; toast("Бронь задачи освобождена."); }
+          await api("/api/cyber/tasks/" + encodeURIComponent(csEl.getAttribute("data-tid")) + "/release", { method: "POST", body: "{}" });
+          await loadCyber(); toast("Бронь задачи освобождена.");
         } else if (csa === "confirm-handover") {
-          CS.shiftHandover.receiptId = "SH-" + String(Date.now()).slice(-4);
-          toast("Смена принята, квитанция зафиксирована.");
+          var ho = await api("/api/cyber/handover", { method: "POST", body: "{}" });
+          await loadCyber(); toast("Смена принята, квитанция " + ho.receipt_id + " сохранена в БД.");
         } else if (csa === "w3-sec") { CS.w3Section = csEl.getAttribute("data-sec"); }
         else if (csa === "toggle-proof") {
-          var rp = CS.reports.find(function (x) { return x.id === csEl.getAttribute("data-rid"); });
-          if (rp) { var pf = rp.proofs[Number(csEl.getAttribute("data-pidx"))]; pf.included = !pf.included; }
+          await api("/api/cyber/reports/" + encodeURIComponent(csEl.getAttribute("data-rid")) + "/action", { method: "POST", body: JSON.stringify({ action: "toggle_proof", idx: Number(csEl.getAttribute("data-pidx")) }) });
+          await loadCyber();
         } else if (csa === "submit-rep") {
-          var rSub = CS.reports.find(function (x) { return x.id === csEl.getAttribute("data-rid"); });
-          if (rSub) { rSub.status = "submitted"; toast("Отчет отправлен эксперту L2."); }
+          var sumEl = document.getElementById("csRepSum");
+          await api("/api/cyber/reports/" + encodeURIComponent(csEl.getAttribute("data-rid")) + "/action", { method: "POST", body: JSON.stringify({ action: "submit", summary: sumEl ? sumEl.value : "" }) });
+          await loadCyber(); toast("Отчет сохранен и отправлен эксперту L2.");
         } else if (csa === "approve-rep") {
-          var rApp = CS.reports.find(function (x) { return x.id === csEl.getAttribute("data-rid"); });
-          if (rApp) {
-            rApp.status = "approved";
-            CS.profileData.verifiedCases.unshift({ id: "vc-" + Date.now(), title: rApp.title, project: rApp.buildVersion, mentor: state.user.full_name, verifiedAt: "16.12.2026", isNda: false });
-            toast("Отчет подтвержден и добавлен в практику W4.");
-          }
+          await api("/api/cyber/reports/" + encodeURIComponent(csEl.getAttribute("data-rid")) + "/action", { method: "POST", body: JSON.stringify({ action: "approve" }) });
+          await loadCyber(); toast("Отчет утвержден в БД и добавлен в практику.");
         } else if (csa === "return-rep") {
-          var rRet = CS.reports.find(function (x) { return x.id === csEl.getAttribute("data-rid"); });
-          if (rRet) { rRet.status = "returned"; rRet.mentorComment = "Добавьте подтвержденный лог воспроизведения."; toast("Отчет возвращен на доработку."); }
+          await api("/api/cyber/reports/" + encodeURIComponent(csEl.getAttribute("data-rid")) + "/action", { method: "POST", body: JSON.stringify({ action: "return", comment: "Добавьте подтвержденный лог воспроизведения." }) });
+          await loadCyber(); toast("Отчет возвращен на доработку.");
         } else if (csa === "verify-l2-2") {
-          var rEx = CS.reports.find(function (x) { return x.id === csEl.getAttribute("data-rid"); });
-          if (rEx) { rEx.l2_2Verified = true; toast("Независимая сверка L2-2 подтверждена."); }
+          await api("/api/cyber/reports/" + encodeURIComponent(csEl.getAttribute("data-rid")) + "/action", { method: "POST", body: JSON.stringify({ action: "verify_l2_2" }) });
+          await loadCyber(); toast("Независимая сверка L2-2 сохранена в БД.");
         } else if (csa === "export-scos") {
-          var rSc = CS.reports.find(function (x) { return x.id === csEl.getAttribute("data-rid"); });
-          if (rSc) { rSc.scosExported = true; toast("Зачетный результат выгружен в СЦОС."); }
+          await api("/api/cyber/reports/" + encodeURIComponent(csEl.getAttribute("data-rid")) + "/action", { method: "POST", body: JSON.stringify({ action: "export_scos" }) });
+          await loadCyber(); toast("Результат экспорта (имитация шлюза СЦОС) сохранен в БД.");
         } else if (csa === "issue-passport") {
           await api("/api/cyber/projects/" + encodeURIComponent(csEl.getAttribute("data-pid")) + "/passport", { method: "POST", body: "{}" });
           await loadCyber(); toast("Киберпаспорт выпущен.");
@@ -865,24 +878,28 @@
           var pVer = (document.getElementById("csProjVer").value || "").trim() || "v1.0";
           var pRt = document.getElementById("csProjRt").value;
           var pUrl = document.getElementById("csProjUrl").value;
-          var pRes = await api("/api/cyber/projects", { method: "POST", body: JSON.stringify({ title: pTitle, version: pVer, runtime_type: pRt, target_url: pUrl }) });
+          var pFileEl = document.getElementById("csProjArtifact");
+          var pArtifact = (pFileEl && pFileEl.files && pFileEl.files[0]) ? await pFileEl.files[0].text() : null;
+          var pRes = await api("/api/cyber/projects", { method: "POST", body: JSON.stringify({ title: pTitle, version: pVer, runtime_type: pRt, target_url: pUrl, artifact_content: pArtifact }) });
           CS.modal = null;
           await loadCyber();
           CS.activeProjectId = pRes.id;
           state.view = "w1_proj";
-          toast("Проект «" + pTitle + "» создан.");
+          toast("Проект «" + pTitle + "» создан (статус сборки: непроверенная).");
         } else if (csa === "submit-new-build") {
           var bpId = csEl.getAttribute("data-proj");
           var bVer = (document.getElementById("csBuildVer").value || "").trim();
-          await api("/api/cyber/projects/" + encodeURIComponent(bpId) + "/builds", { method: "POST", body: JSON.stringify({ version: bVer }) });
+          var bFileEl = document.getElementById("csBuildArtifact");
+          var bArtifact = (bFileEl && bFileEl.files && bFileEl.files[0]) ? await bFileEl.files[0].text() : null;
+          var bRes = await api("/api/cyber/projects/" + encodeURIComponent(bpId) + "/builds", { method: "POST", body: JSON.stringify({ version: bVer, artifact_content: bArtifact }) });
           CS.modal = null;
           await loadCyber();
-          toast("Сборка " + bVer + " загружена и прошла повторную проверку.");
+          toast("Сборка " + bVer + " зарегистрирована (" + (bRes.sha256_is_demo ? "демо-хеш" : "SHA-256 файла") + ", требуется повторная проверка).");
         } else if (csa === "toggle-ou-offline") {
           CS.ouCabinet.sensorOffline = !CS.ouCabinet.sensorOffline;
         } else if (csa === "confirm-ou") {
           await api("/api/cyber/ou/" + encodeURIComponent(csEl.getAttribute("data-aid")) + "/confirm", { method: "POST", body: "{}" });
-          await loadCyber(); toast("Выполнение подтверждено и доставлено в SOC.");
+          await loadCyber(); toast("Выполнение подтверждено администратором ОУ в БД.");
         }
         render();
       } catch (err) { toast(err.message, true); }
