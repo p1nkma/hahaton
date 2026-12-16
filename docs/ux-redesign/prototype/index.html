@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>КиберЩит-55 · Этап II: Интерактивный wireframe-прототип (W1-W5)</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./wireframe.css" />
+</head>
+<body>
+  <!-- Служебная полоса UX-прототипа (вне целевого интерфейса экрана) -->
+  <div class="proto-harness" role="region" aria-label="Панель проверки прототипа Этапа II">
+    <div class="proto-harness-left">
+      <span class="proto-tag">[ЭТАП II · WIREFRAME]</span>
+      <span class="proto-label">Роль:</span>
+      <div class="proto-roles" id="roleSwitcher"></div>
+    </div>
+    <div class="proto-harness-right">
+      <span class="proto-label">Стендовые условия:</span>
+      <button type="button" class="wf-btn wf-btn-sm" id="btnSimStopRule" title="Включить/снять критический пропуск ИИ (T03/T24)">
+        СТОП ИИ: <span id="lblStopRule">ВКЛ</span>
+      </button>
+      <button type="button" class="wf-btn wf-btn-sm" id="btnSimAiDown" title="Смоделировать отказ локального ИИ (T23)">
+        ИИ: <span id="lblAiDown">OK</span>
+      </button>
+      <button type="button" class="wf-btn wf-btn-sm" id="btnSimExpire24h" title="Смоделировать истечение 24ч брони (T16/T05)">
+        Истечение 24ч
+      </button>
+      <button type="button" class="wf-btn wf-btn-sm" id="btnResetProto" title="Сбросить прототип в исходное состояние">
+        Сброс
+      </button>
+    </div>
+  </div>
+
+  <!-- Основной контейнер приложения -->
+  <div id="appRoot" class="app-root"></div>
+
+  <!-- Модальное окно поиска (Cmd/Ctrl+K) -->
+  <div id="searchModal" class="wf-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Поиск по системе">
+    <div class="wf-modal">
+      <div class="wf-modal-header">
+        <strong>Поиск (Ctrl+K)</strong>
+        <button type="button" class="wf-btn wf-btn-sm" id="btnCloseSearch">Закрыть (Esc)</button>
+      </div>
+      <div class="wf-modal-body">
+        <input type="text" id="searchInput" class="wf-input" placeholder="Искать проект, задачу, инцидент, чат или отчет (с учетом прав роли)..." />
+        <div id="searchResults" class="search-results"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Тост уведомлений -->
+  <div id="toastArea" class="toast-area" aria-live="polite"></div>
+
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

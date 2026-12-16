@@ -1,0 +1,730 @@
+/* Этап II: намеренно низкодетализированный черно-белый wireframe-стиль.
+   Без финальной палитры, брендинга, декоративных теней и визуального редизайна. */
+
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  --bg: #ffffff;
+  --bg-muted: #f5f5f5;
+  --bg-subtle: #ebebeb;
+  --ink: #1a1a1a;
+  --ink-muted: #555555;
+  --line: #b8b8b8;
+  --line-strong: #1a1a1a;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+button, input, textarea, select {
+  font: inherit;
+  color: var(--ink);
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--line-strong);
+  outline-offset: 1px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Служебная верхняя полоса прототипа */
+.proto-harness {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: #efefef;
+  border-bottom: 2px dashed var(--line-strong);
+  font-size: 12px;
+}
+
+.proto-harness-left,
+.proto-harness-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.proto-tag {
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
+.proto-label {
+  color: var(--ink-muted);
+}
+
+.proto-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* Базовые wireframe-компоненты */
+.wf-btn {
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  padding: 5px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.wf-btn:hover:not(:disabled) {
+  background: var(--bg-subtle);
+}
+
+.wf-btn:disabled {
+  border-color: var(--line);
+  color: var(--ink-muted);
+  background: var(--bg-muted);
+  cursor: not-allowed;
+}
+
+.wf-btn-primary {
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.wf-btn-primary:hover:not(:disabled) {
+  background: #333333;
+}
+
+.wf-btn-sm {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+.wf-btn-dashed {
+  border-style: dashed;
+}
+
+.wf-input,
+.wf-textarea,
+.wf-select {
+  width: 100%;
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  padding: 6px 8px;
+}
+
+.wf-box {
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  padding: 12px;
+}
+
+.wf-box-muted {
+  border: 1px solid var(--line);
+  background: var(--bg-muted);
+  padding: 10px 12px;
+}
+
+.wf-box-dashed {
+  border: 1px dashed var(--line-strong);
+  background: var(--bg-muted);
+  padding: 10px 12px;
+}
+
+.wf-badge {
+  display: inline-block;
+  border: 1px solid var(--line-strong);
+  padding: 1px 6px;
+  font-size: 11px;
+  font-family: var(--mono);
+  background: var(--bg);
+}
+
+.wf-badge-solid {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.wf-badge-muted {
+  border-color: var(--line);
+  color: var(--ink-muted);
+}
+
+.wf-divider {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 10px 0;
+}
+
+/* Основной каркас W1-W4 и W5 */
+.app-root {
+  height: calc(100vh - 41px);
+  display: flex;
+  overflow: hidden;
+}
+
+/* Левая панель навигации */
+.sidebar {
+  width: 270px;
+  min-width: 270px;
+  border-right: 1px solid var(--line-strong);
+  background: var(--bg-muted);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.sidebar.collapsed {
+  width: 56px;
+  min-width: 56px;
+}
+
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand-title {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.sidebar-nav {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+.nav-item:hover {
+  border-color: var(--line);
+  background: var(--bg);
+}
+
+.nav-item.active {
+  border-color: var(--line-strong);
+  background: var(--bg);
+  font-weight: 700;
+}
+
+.sidebar-tree {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.tree-section-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 4px 2px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.tree-project-wrap {
+  margin: 4px 0 6px;
+}
+
+.tree-project-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tree-toggle {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  width: 20px;
+  height: 22px;
+  padding: 0;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.tree-project-btn {
+  flex: 1;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 4px 6px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.tree-project-btn.active,
+.tree-project-btn:hover {
+  border-color: var(--line-strong);
+  background: var(--bg);
+}
+
+.tree-chats {
+  margin-left: 16px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+  margin-top: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tree-chat-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 4px 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tree-chat-btn:hover {
+  border-color: var(--line);
+  background: var(--bg);
+}
+
+.tree-chat-btn.active {
+  border-color: var(--line-strong);
+  background: var(--bg);
+  font-weight: 700;
+}
+
+.sidebar-foot {
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: var(--bg);
+}
+
+.user-meta {
+  min-width: 0;
+}
+
+.user-meta-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.user-meta-role {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+/* Правая рабочая область */
+.main-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.stop-banner {
+  padding: 8px 14px;
+  background: var(--ink);
+  color: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.stop-banner .wf-btn {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* Верхняя полоса W1 */
+.w1-topbar {
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--bg-muted);
+  padding: 8px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.w1-topbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.w1-context-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.w1-conn-drawer {
+  border: 1px dashed var(--line-strong);
+  background: var(--bg);
+  padding: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+/* Динамический сплит W1 */
+.w1-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.w1-chat-pane {
+  flex: 1;
+  min-width: 310px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.w1-chat-pane.narrow {
+  flex: 0 0 38%;
+  border-right: 1px solid var(--line-strong);
+}
+
+.w1-tech-pane {
+  flex: 1;
+  min-width: 360px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.w1-tech-head {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.w1-tech-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.msg-card {
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  background: var(--bg);
+}
+
+.msg-card.user {
+  border-color: var(--line-strong);
+  background: var(--bg-muted);
+  margin-left: 36px;
+}
+
+.msg-card.agent {
+  border-color: var(--line-strong);
+  margin-right: 20px;
+}
+
+.msg-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+}
+
+.msg-findings {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.finding-row {
+  border: 1px solid var(--line-strong);
+  padding: 6px 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg);
+}
+
+.finding-row.selected {
+  background: var(--bg-subtle);
+  border-width: 2px;
+}
+
+.agent-op-box {
+  border: 1px dashed var(--line-strong);
+  padding: 10px;
+  margin-top: 8px;
+  background: var(--bg-muted);
+}
+
+.chat-composer {
+  border-top: 1px solid var(--line-strong);
+  padding: 10px 14px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-composer-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.chat-composer-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+/* Прокручиваемая рабочая страница (W2/W3/W4/ProjectView) */
+.page-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--line-strong);
+  padding-bottom: 10px;
+}
+
+.tabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tab-btn {
+  border: 1px solid var(--line);
+  background: var(--bg-muted);
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.tab-btn.active {
+  border-color: var(--line-strong);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.split-two {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 1000px) {
+  .split-two {
+    grid-template-columns: 1fr;
+  }
+}
+
+.wf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.wf-table th,
+.wf-table td {
+  border: 1px solid var(--line);
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.wf-table th {
+  background: var(--bg-muted);
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.code-block {
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--bg-muted);
+  border: 1px solid var(--line);
+  padding: 8px 10px;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.row-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Кабинет W5 */
+.w5-shell {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  padding: 24px;
+  background: var(--bg-muted);
+}
+
+.w5-container {
+  max-width: 760px;
+  margin: 0 auto;
+  background: var(--bg);
+  border: 2px solid var(--line-strong);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Модалка и тосты */
+.wf-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 70px;
+  z-index: 100;
+}
+
+.wf-modal {
+  width: min(640px, 92vw);
+  background: var(--bg);
+  border: 2px solid var(--line-strong);
+}
+
+.wf-modal-header {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--bg-muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.wf-modal-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.search-results {
+  max-height: 300px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.toast-area {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 120;
+  max-width: 380px;
+}
+
+.toast-item {
+  border: 2px solid var(--line-strong);
+  background: var(--bg);
+  padding: 8px 12px;
+  font-size: 13px;
+}
