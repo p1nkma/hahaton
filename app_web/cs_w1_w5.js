@@ -258,7 +258,7 @@
           if (m.kind === "soc_analysis") {
             return '<div class="msg-agent-flow"><div class="msg-meta-row">' + IC.brand + '<span class="msg-author">' + esc(m.author) + '</span><span>' + esc(m.time) + '</span><span class="run-id">' + esc(m.runId) + '</span></div><div class="msg-prose">' + esc(m.summaryText) + '</div><div style="display:flex;gap:10px;flex-wrap:wrap;"><button type="button" class="btn-secondary" data-csact="toggle-logs">' + IC.logs + '<span>Журнал и маяк S40</span></button><button type="button" class="btn-primary" data-csact="open-soc-plan">' + IC.signal + '<span>Инструкция для ОУ-015</span></button></div></div>';
           }
-          return '<div class="msg-agent-flow"><div class="msg-meta-row">' + IC.brand + '<span class="msg-author">' + esc(m.author) + '</span><span>' + esc(m.time) + '</span></div><div class="msg-prose">' + esc(m.text) + '</div></div>';
+          return '<div class="msg-agent-flow"><div class="msg-meta-row">' + IC.brand + '<span class="msg-author">' + esc(m.author) + '</span><span>' + esc(m.time) + '</span></div><div class="msg-prose ai-md">' + renderMarkdown(m.text, esc) + '</div></div>';
         }).join("");
 
         chatHtml = '<section class="chat-stage"><div class="dialog-scroll"><div class="dialog-column">' + stream + '</div></div><div class="composer-dock">' + renderComposer(cs, chat, proj, esc) + '</div></section>';
@@ -545,6 +545,92 @@
     return "";
   }
 
+  function formatInlineMd(text, esc) {
+    var codes = [];
+    var s = String(text || "").replace(/`([^`]+)`/g, function (_, c) {
+      codes.push('<code class="ai-md-code">' + esc(c) + '</code>');
+      return "\x00C" + (codes.length - 1) + "\x00";
+    });
+    s = esc(s);
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+    s = s.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
+    s = s.replace(/\x00C(\d+)\x00/g, function (_, idx) {
+      return codes[Number(idx)] || "";
+    });
+    return s;
+  }
+
+  function renderMarkdown(raw, esc) {
+    var src = String(raw || "").replace(/\r\n/g, "\n");
+    var blocks = src.split(/```(?:[a-zA-Z0-9_-]+)?\n([\s\S]*?)```/g);
+    var html = [];
+    for (var b = 0; b < blocks.length; b++) {
+      if (b % 2 === 1) {
+        html.push('<pre class="ai-md-pre"><code>' + esc(blocks[b].replace(/\n$/, "")) + '</code></pre>');
+        continue;
+      }
+      var lines = blocks[b].split("\n");
+      var listType = null;
+      var para = [];
+      function flushPara() {
+        if (para.length) {
+          html.push("<p>" + para.join("<br>") + "</p>");
+          para = [];
+        }
+      }
+      function closeList() {
+        if (listType) {
+          html.push("</" + listType + ">");
+          listType = null;
+        }
+      }
+      for (var i = 0; i < lines.length; i++) {
+        var ln = lines[i].trim();
+        if (!ln) {
+          flushPara();
+          continue;
+        }
+        var hm = /^(#{1,3})\s+(.+)$/.exec(ln);
+        if (hm) {
+          flushPara();
+          closeList();
+          var tag = hm[1].length <= 2 ? "h3" : "h4";
+          html.push("<" + tag + ' class="ai-md-h">' + formatInlineMd(hm[2], esc) + "</" + tag + ">");
+          continue;
+        }
+        var om = /^(\d+)\.\s+(.+)$/.exec(ln);
+        if (om) {
+          flushPara();
+          if (listType !== "ol") {
+            closeList();
+            listType = "ol";
+            html.push('<ol class="ai-md-list" start="' + Number(om[1]) + '">');
+          }
+          html.push("<li>" + formatInlineMd(om[2], esc) + "</li>");
+          continue;
+        }
+        var um = /^[-*]\s+(.+)$/.exec(ln);
+        if (um) {
+          flushPara();
+          if (listType !== "ul") {
+            closeList();
+            listType = "ul";
+            html.push('<ul class="ai-md-list">');
+          }
+          html.push("<li>" + formatInlineMd(um[1], esc) + "</li>");
+          continue;
+        }
+        closeList();
+        para.push(formatInlineMd(ln, esc));
+      }
+      flushPara();
+      closeList();
+    }
+    return html.join("");
+  }
+
+  window.CS_RENDER_MD = renderMarkdown;
   window.CS_W1_W5 = {
     renderW1: renderW1,
     renderProjectOverview: renderProjectOverview,

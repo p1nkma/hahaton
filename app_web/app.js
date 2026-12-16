@@ -389,8 +389,8 @@
           '</div>' +
           (resAi ? (
             '<div class="status-note ok" style="margin-top:8px;">' +
-              '<div>' + esc(resAi.summary) + '</div>' +
-              '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">' +
+              '<div class="ai-md">' + (window.CS_RENDER_MD ? window.CS_RENDER_MD(resAi.summary, esc) : esc(resAi.summary)) + '</div>' +
+              '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">' +
                 (resAi.recommended_events || []).map(function (re) {
                   return '<button type="button" class="btn-secondary" style="height:28px;font-size:12px;" data-act="jump-ev-title" data-title="' + esc(re.title) + '">' + esc(re.date_range_text) + ' · ' + esc(re.title.slice(0, 48)) + '</button>';
                 }).join("") +
@@ -902,6 +902,10 @@
             var aiRes = await api("/api/cyber/ai/assist", { method: "POST", body: JSON.stringify({ chat_id: chat.id, project_id: chat.projectId || "", prompt: txt }) });
             chat.messages.push({ id: "a-" + Date.now(), kind: "prose", author: aiRes.mode === "polza_ai" ? ("Polza AI · " + aiRes.model) : "Локальный ассистент (эмулятор)", time: "Сейчас", text: aiRes.reply });
           }
+          render();
+          var ds = document.querySelector(".dialog-scroll");
+          if (ds) ds.scrollTop = ds.scrollHeight;
+          return;
         } else if (csa === "stop-op") { chat.opStage = null; }
         else if (csa === "w2-tab") { CS.w2Tab = csEl.getAttribute("data-tab"); }
         else if (csa === "claim-task") {
