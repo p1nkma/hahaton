@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { AppProvider, RBAC_ROLES, useAppStore } from "./store/appStore";
 import { CommandShell } from "./templates/CommandShell";
 import { AiSocPage } from "./pages/AiSocPage";
@@ -10,6 +10,7 @@ import { JuniorLabPage } from "./pages/JuniorLabPage";
 import { PortfolioPage } from "./pages/PortfolioPage";
 import { MspCabinetPage } from "./pages/MspCabinetPage";
 import { ReportsPage } from "./pages/ReportsPage";
+import { ConceptsShowcase } from "./concepts/ConceptsShowcase";
 
 const PortalView: React.FC = () => {
   const { role, route } = useAppStore();
@@ -47,6 +48,14 @@ const PortalView: React.FC = () => {
 };
 
 export function App() {
+  const [mode, setMode] = useState<"concepts" | "portal">(() =>
+    new URLSearchParams(window.location.search).get("mode") === "portal" ? "portal" : "concepts"
+  );
+
+  if (mode === "concepts") {
+    return <ConceptsShowcase onOpenFullApp={() => setMode("portal")} />;
+  }
+
   return (
     <AppProvider>
       <PortalView />
