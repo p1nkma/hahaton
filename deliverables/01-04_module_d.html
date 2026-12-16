@@ -65,12 +65,12 @@
     }
     tr { page-break-inside: avoid; }
     .fig {
-      margin: 6px 0 9px;
+      margin: 5px 0 8px;
       page-break-inside: avoid;
       text-align: center;
     }
     .fig img {
-      width: 89%;
+      width: 85%;
       border: 1px solid #BFC2C7;
       border-radius: 6px;
     }
@@ -90,6 +90,7 @@
       <div><strong>Архив ПО:</strong> <code>01-PO.zip</code></div>
       <div><strong>Продукт:</strong> Единая платформа ИТ-образования, рейтинга ИТ-компаний и киберпрактики (Омская область)</div>
       <div><strong>Стек запуска:</strong> Python 3.8+ (stdlib), SQLite, HTML/CSS/JS (без внешних зависимостей)</div>
+      <div><strong>Онлайн-демо (Railway):</strong> <a href="https://cybershield-55-production.up.railway.app/" style="color:#1F4E79;">https://cybershield-55-production.up.railway.app/</a></div>
     </div>
   </div>
 
@@ -188,5 +189,12 @@ Windows:        start.bat         (или: python run.py --port 8080)</pre>
     <div class="fig-cap">Рис. 10. Демонстрация живой работы нейросети (Polza AI · openai/gpt-4o-mini) в ИБ-ассистенте W1. В зачетном режиме blind_no_ai ИИ блокируется на сервере (HTTP 403).</div>
   </div>
   <p><strong>Примечание по безопасности ключей ИИ:</strong> живая интеграция с внешним ИИ-шлюзом <code>Polza AI</code> (Рис. 9-10) развернута и подтверждена на демонстрационном стенде команды. Из соображений информационной безопасности (исключение утечки API-ключа в открытый репозиторий и дистрибутив) секретный ключ <code>POLZA_API_KEY</code> намеренно не вшит в <code>01-PO.zip</code>: при отсутствии ключа на ЭВМ эксперта платформа гарантированно и без ошибок работает через локальный офлайн-алгоритм, а для очной демонстрации подключается через переменную окружения или настройки Администратора.</p>
+
+  <h2>6. Онлайн-стенд для дополнительного тестирования (Railway)</h2>
+  <div class="meta-head" style="margin-bottom:0;">
+    <p style="margin-top:0;">Помимо запуска локальной сборки из <code>01-PO.zip</code>, эксперты могут дополнительно протестировать работу платформы и живую ИИ-интеграцию (<code>Polza AI · openai/gpt-4o-mini</code>) онлайн в развернутом облачном стенде на Railway:</p>
+    <p style="font-size:10.5pt;margin:6px 0;"><strong>Ссылка на стенд:</strong> <a href="https://cybershield-55-production.up.railway.app/" style="color:#1F4E79;font-weight:600;">https://cybershield-55-production.up.railway.app/</a></p>
+    <p style="margin-bottom:0;font-size:8.8pt;color:#42484F;">Логины и пароли для проверки всех 5 ролей (Администратор, Модератор/L2, Партнер, Стажер L1, Администратор ОУ-015) полностью совпадают с таблицей в Разделе 2 настоящего отчета. В облачном стенде ключ <code>POLZA_API_KEY</code> передан через защищенные переменные окружения сервиса Railway.</p>
+  </div>
 </body>
 </html>
