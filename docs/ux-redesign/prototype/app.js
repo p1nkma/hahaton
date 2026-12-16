@@ -1,6 +1,7 @@
 (function () {
   var state = window.CYBERSHIELD_PROTO_DATA.createInitialState();
   var bgTimers = {};
+  var resizing = false;
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -88,8 +89,30 @@
       if (!chat || !chatProj || chatProj.ownerId !== "P-09") {
         state.activeChatId = "chat-portal-auth";
       }
-      if (state.activeView === "w4_profile") return;
     }
+  }
+
+  function defaultWidthForTech(chat) {
+    if (chat.techMode === "logs") return 66;
+    if (chat.techMode === "stand") return 60;
+    if (chat.techMode === "finding") {
+      var fin = findSelectedFinding(chat);
+      if (fin && fin.detailKind === "brief") return 34;
+      return 50;
+    }
+    return 45;
+  }
+
+  function findSelectedFinding(chat) {
+    var found = null;
+    chat.messages.forEach(function (m) {
+      if (m.findings) {
+        m.findings.forEach(function (f) {
+          if (f.id === chat.selectedFindingId) found = f;
+        });
+      }
+    });
+    return found;
   }
 
   function renderHarness() {
@@ -99,14 +122,19 @@
       { id: "partner", label: "Заказчик (partner)" },
       { id: "org_admin", label: "Админ ОУ (W5)" }
     ];
-    var holder = document.getElementById("roleSwitcher");
-    holder.innerHTML = roles.map(function (r) {
+    document.getElementById("roleSwitcher").innerHTML = roles.map(function (r) {
       var cls = state.role === r.id ? "wf-btn wf-btn-sm wf-btn-primary" : "wf-btn wf-btn-sm";
       return '<button type="button" class="' + cls + '" data-role="' + r.id + '">' + esc(r.label) + '</button>';
     }).join("");
 
     document.getElementById("lblStopRule").textContent = state.stopRuleActive ? "ВКЛ" : "ВЫКЛ";
     document.getElementById("lblAiDown").textContent = state.aiUnavailable ? "ОТКАЗ (T23)" : "OK";
+
+    // Изоляция тест-кнопки И-1049: в интерфейсе заказчика не показываем кнопку проверки И-1049
+    var isoBtn = document.getElementById("btnSimIsolationT06");
+    if (isoBtn) {
+      isoBtn.classList.toggle("hidden", state.role === "partner" || state.role === "org_admin");
+    }
   }
 
   function renderSidebar() {
@@ -235,12 +263,19 @@
 
   function renderStopRuleBanner() {
     if (!state.stopRuleActive || state.role !== "l2") return "";
+    var reviewed = state.stopRuleReview.reviewedByL2;
     return (
       '<div class="stop-banner" role="alert">' +
-        '<span>[СТОП-КРАН ИИ (T03/T24)] Обнаружен 1 критический пропуск в выборке контроля (Canary). Автозакрытие фоновых событий заблокировано до пересмотра исходных логов независимым L2.</span>' +
+        '<span>[СТОП-КРАН ИИ (T03/T24)] ' +
+          (reviewed
+            ? ('Пропущенное событие log-2 проверено вручную (' + esc(state.stopRuleReview.note) + '). Теперь блокировку можно снять.')
+            : '1 критический пропуск модели в выборке (Canary). Автозакрытие фона заблокировано до фактического пересмотра события в исходных логах.') +
+        '</span>' +
         '<div class="row-wrap">' +
-          '<button type="button" class="wf-btn wf-btn-sm" data-act="open-stop-logs">Открыть исходные логи</button>' +
-          '<button type="button" class="wf-btn wf-btn-sm" data-act="l2-resolve-stop">Подтвердить пересмотр L2</button>' +
+          '<button type="button" class="wf-btn wf-btn-sm" data-act="open-stop-logs">Перейти к пропуску в исходных логах</button>' +
+          '<button type="button" class="wf-btn wf-btn-sm" data-act="l2-resolve-stop" ' + (reviewed ? '' : 'title="Доступно после фактического пересмотра события в исходных логах"') + '>' +
+            (reviewed ? 'Подтвердить пересмотр и снять СТОП' : 'Снять СТОП (сначала проверьте лог)') +
+          '</button>' +
         '</div>' +
       '</div>'
     );
@@ -271,7 +306,7 @@
         '<div class="wf-box">' +
           '<div class="row-wrap" style="justify-content:space-between; margin-bottom:10px;">' +
             '<div class="row-wrap">' +
-              '<strong>Активная версия в контексте:</strong>' +
+              '<strong>Активная версия:</strong>' +
               proj.versions.map(function (v) {
                 var cls = v.id === activeVer.id ? "wf-btn wf-btn-sm wf-btn-primary" : "wf-btn wf-btn-sm";
                 return '<button type="button" class="' + cls + '" data-act="switch-proj-ver" data-proj="' + proj.id + '" data-ver="' + v.id + '">' + esc(v.label) + '</button>';
@@ -280,29 +315,29 @@
             '<span class="wf-badge">Автопрогон: ' + esc(activeVer.autoRunId) + '</span>' +
           '</div>' +
           '<div class="wf-box-muted stack" style="gap:6px;">' +
-            '<div><strong>Статус сборки ' + esc(activeVer.label) + ':</strong> ' + esc(activeVer.statusText) + ' (открытых дефектов: ' + activeVer.openDefects + ', ручной ре-тест: ' + (activeVer.manualRetestDone ? "пройден" : "ожидается") + ')</div>' +
+            '<div><strong>Статус сборки ' + esc(activeVer.label) + ':</strong> ' + esc(activeVer.statusText) + ' (дефектов: ' + activeVer.openDefects + ', ре-тест: ' + (activeVer.manualRetestDone ? "пройден" : "ожидается") + ')</div>' +
             '<div><strong>КиберПаспорт:</strong> ' + (activeVer.passportId ? ('<span class="wf-badge wf-badge-solid">' + esc(activeVer.passportId) + '</span>') : 'Не выпущен') + '</div>' +
             '<div class="row-wrap">' +
               '<span><strong>SHA-256 (' + esc(activeVer.label) + '):</strong> <code>' + esc(state.showFullShaProject ? activeVer.sha256 : (activeVer.sha256.slice(0, 12) + "..." + activeVer.sha256.slice(-8))) + '</code></span>' +
-              '<button type="button" class="wf-btn wf-btn-sm" data-act="toggle-proj-sha">' + (state.showFullShaProject ? "Свернуть хеш" : "Показать все 64 символа (T08)") + '</button>' +
+              '<button type="button" class="wf-btn wf-btn-sm" data-act="toggle-proj-sha">' + (state.showFullShaProject ? "Свернуть" : "Все 64 символа") + '</button>' +
             '</div>' +
           '</div>' +
-          '<p style="margin:8px 0 0; font-size:12px; color:var(--ink-muted);">Правило неизменяемости: переключение версии здесь не меняет привязку уже созданных чатов к их исходным сборкам.</p>' +
+          '<p style="margin:8px 0 0; font-size:12px; color:var(--ink-muted);">Переключение версии в проекте не меняет привязку существующих чатов.</p>' +
         '</div>' +
 
         '<div class="wf-box">' +
-          '<h3 style="margin:0 0 8px;">Чаты проекта (жестко привязаны к своей версии)</h3>' +
+          '<h3 style="margin:0 0 8px;">Чаты проекта</h3>' +
           '<table class="wf-table">' +
-            '<thead><tr><th>Чат</th><th>Привязанная версия</th><th>Задача</th><th>Открыть</th></tr></thead>' +
+            '<thead><tr><th>Чат</th><th>Привязанная версия</th><th>Задача</th><th>Действие</th></tr></thead>' +
             '<tbody>' +
               chats.map(function (c) {
-                var staleNote = c.pinnedVersion !== activeVer.label ? ' (заморожен по ' + c.pinnedVersion + ')' : '';
+                var staleNote = c.pinnedVersion !== activeVer.label ? ' (закреплен за ' + c.pinnedVersion + ')' : '';
                 return (
                   '<tr>' +
                     '<td><strong>' + esc(c.title) + '</strong>' + esc(staleNote) + '</td>' +
                     '<td><span class="wf-badge">' + esc(c.pinnedVersion) + '</span></td>' +
                     '<td>' + esc(c.taskId || "Свободная сессия") + '</td>' +
-                    '<td><button type="button" class="wf-btn wf-btn-sm" data-act="open-chat" data-chat="' + c.id + '">Открыть чат</button></td>' +
+                    '<td><button type="button" class="wf-btn wf-btn-sm" data-act="open-chat" data-chat="' + c.id + '">Открыть</button></td>' +
                   '</tr>'
                 );
               }).join("") +
@@ -314,66 +349,171 @@
   }
 
   function renderW1Topbar(chat, proj) {
-    var statusLabel = proj
-      ? (proj.standStatus === "connected" ? ("Стенд подключен: " + proj.runtimeType) : "ОШИБКА СТЕНДА (T14)")
-      : (chat.blindNoAi ? "Контрольная среда без ИИ (серверная изоляция)" : "Свободный чат без проекта");
+    // Упрощенная верхняя полоса: только применимые к текущей сессии элементы
+    var boundProj = proj || (chat.boundContextId ? getProject(chat.boundContextId) : null);
+    var task = chat.taskId ? getTask(chat.taskId) : null;
+    var hasReport = !!(chat.reportId && getReport(chat.reportId) && state.role !== "partner");
 
-    var logsCount = state.rawLogs.filter(function (l) {
-      if (chat.taskId) return l.taskId === chat.taskId;
-      if (chat.projectId) return l.projectId === chat.projectId;
-      return true;
-    }).length;
+    var connControl = "";
+    if (boundProj) {
+      var connText = boundProj.standStatus === "connected"
+        ? ("Подключен: " + boundProj.runtimeType + " [v]")
+        : "Ошибка подключения стенда [!]";
+      connControl = '<button type="button" class="w1-conn-btn" data-act="toggle-conn-drawer" title="Раскрыть настройки URL/Docker">' + esc(connText) + '</button>';
+    }
+
+    var ttlChip = (state.role === "l1" && task && task.statusForL1 === "my" && !chat.blindNoAi)
+      ? '<span class="wf-badge wf-badge-muted">Бронь ' + task.ttlHoursLeft + 'ч</span>'
+      : '';
 
     var drawerHtml = "";
-    if (state.connDrawerOpen && proj) {
+    if (state.connDrawerOpen && boundProj) {
       drawerHtml = (
         '<div class="w1-conn-drawer">' +
           '<div style="flex:1; min-width:220px;">' +
-            '<label style="font-size:12px; display:block;">Целевой URL или Docker-образ (раскрывается по клику):</label>' +
-            '<input type="text" class="wf-input" id="inpTargetUrl" value="' + esc(proj.targetUrl) + '" />' +
+            '<label style="font-size:12px; display:block;">URL / Docker-образ:</label>' +
+            '<input type="text" class="wf-input" id="inpTargetUrl" value="' + esc(boundProj.targetUrl) + '" />' +
           '</div>' +
           '<div>' +
-            '<label style="font-size:12px; display:block;">Режим контура:</label>' +
+            '<label style="font-size:12px; display:block;">Тип:</label>' +
             '<select class="wf-select" id="selRuntimeType">' +
-              '<option ' + (proj.runtimeType === "URL + Docker" ? "selected" : "") + '>URL + Docker</option>' +
-              '<option ' + (proj.runtimeType === "Docker-контейнер" ? "selected" : "") + '>Docker-контейнер</option>' +
-              '<option ' + (proj.runtimeType === "Локальный архив" ? "selected" : "") + '>Локальный архив</option>' +
+              '<option ' + (boundProj.runtimeType === "URL + Docker" ? "selected" : "") + '>URL + Docker</option>' +
+              '<option ' + (boundProj.runtimeType === "Docker-контейнер" ? "selected" : "") + '>Docker-контейнер</option>' +
+              '<option ' + (boundProj.runtimeType === "Локальный архив" ? "selected" : "") + '>Локальный архив</option>' +
             '</select>' +
           '</div>' +
-          '<button type="button" class="wf-btn wf-btn-primary wf-btn-sm" data-act="save-conn-settings" data-proj="' + proj.id + '">Применить и проверить допуск (T11)</button>' +
-          '<button type="button" class="wf-btn wf-btn-sm" data-act="toggle-stand-err" data-proj="' + proj.id + '">' +
-            (proj.standStatus === "connected" ? "Смоделировать сбой стенда" : "Восстановить стенд") +
+          '<button type="button" class="wf-btn wf-btn-primary wf-btn-sm" data-act="save-conn-settings" data-proj="' + boundProj.id + '">Применить</button>' +
+          '<button type="button" class="wf-btn wf-btn-sm" data-act="toggle-stand-err" data-proj="' + boundProj.id + '">' +
+            (boundProj.standStatus === "connected" ? "Тест сбоя (T14)" : "Повторить подключение") +
           '</button>' +
         '</div>'
       );
     }
 
-    var task = chat.taskId ? getTask(chat.taskId) : null;
-    var ttlChip = (state.role === "l1" && task && task.statusForL1 === "my" && !chat.blindNoAi)
-      ? '<span class="wf-badge">Бронь: ' + task.ttlHoursLeft + ' ч из 24 ч</span>'
-      : '';
+    var rightActions = [];
+    if (boundProj || chat.blindNoAi) {
+      rightActions.push(
+        '<button type="button" class="wf-btn wf-btn-sm ' + (chat.techMode === "logs" ? "wf-btn-primary" : "") + '" data-act="set-tech-mode" data-mode="' + (chat.techMode === "logs" ? "collapsed" : "logs") + '">' +
+          (chat.techMode === "logs" ? "Скрыть логи" : "Логи") +
+        '</button>'
+      );
+    } else if (!chat.blindNoAi) {
+      // В свободном чате логи чужих узлов не доступны, пока не выбран разрешенный контекст
+      rightActions.push(
+        '<button type="button" class="wf-btn wf-btn-sm ' + (chat.techMode === "logs" ? "wf-btn-primary" : "") + '" data-act="set-tech-mode" data-mode="' + (chat.techMode === "logs" ? "collapsed" : "logs") + '">Логи (выбор контекста)</button>'
+      );
+    }
+
+    if (boundProj && !chat.blindNoAi) {
+      rightActions.push(
+        '<button type="button" class="wf-btn wf-btn-sm ' + (chat.techMode === "stand" ? "wf-btn-primary" : "") + '" data-act="set-tech-mode" data-mode="' + (chat.techMode === "stand" ? "collapsed" : "stand") + '">Стенд</button>'
+      );
+    }
+
+    if (hasReport) {
+      rightActions.push('<button type="button" class="wf-btn wf-btn-sm" data-act="open-draft-report">Черновик отчета</button>');
+    }
 
     return (
       '<div class="w1-topbar">' +
         '<div class="w1-topbar-row">' +
           '<div class="w1-context-group">' +
-            '<strong>' + esc(proj ? proj.title : chat.title) + '</strong>' +
+            '<strong>' + esc(boundProj ? boundProj.title : chat.title) + '</strong>' +
             '<span class="wf-badge wf-badge-solid">' + esc(chat.pinnedVersion) + '</span>' +
+            connControl +
             ttlChip +
-            '<span class="wf-badge">' + esc(statusLabel) + '</span>' +
-            (proj ? '<button type="button" class="wf-btn wf-btn-sm" data-act="toggle-conn-drawer">Настройки URL/Docker</button>' : '') +
-            (proj && proj.standStatus === "error" ? '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="toggle-stand-err" data-proj="' + proj.id + '">Повторить подключение</button>' : '') +
           '</div>' +
           '<div class="w1-context-group">' +
-            '<span>Логи: <strong>' + logsCount + ' событий</strong></span>' +
-            '<button type="button" class="wf-btn wf-btn-sm ' + (chat.techMode === "logs" ? "wf-btn-primary" : "") + '" data-act="set-tech-mode" data-mode="' + (chat.techMode === "logs" ? "collapsed" : "logs") + '">' +
-              (chat.techMode === "logs" ? "Свернуть логи" : "Развернуть все логи") +
-            '</button>' +
-            (proj ? '<button type="button" class="wf-btn wf-btn-sm ' + (chat.techMode === "stand" ? "wf-btn-primary" : "") + '" data-act="set-tech-mode" data-mode="' + (chat.techMode === "stand" ? "collapsed" : "stand") + '">Стенд</button>' : '') +
-            '<button type="button" class="wf-btn wf-btn-sm" data-act="open-draft-report">Черновик отчета (W3)</button>' +
+            rightActions.join("") +
           '</div>' +
         '</div>' +
         drawerHtml +
+      '</div>'
+    );
+  }
+
+  function renderUnifiedComposer(chat) {
+    if (chat.blindNoAi) {
+      return (
+        '<div class="composer-dock">' +
+          '<div class="composer-shell">' +
+            '<div style="font-size:12px;"><strong>Серверная изоляция режима без ИИ (T06):</strong> вызовы модели отключены. Зафиксируйте причину и план мер по исходным логам.</div>' +
+            '<div class="row-wrap">' +
+              '<input type="text" class="wf-input" style="flex:1;" id="inpExamCause" placeholder="Причина инцидента..." value="' + esc(chat.examNotesCause || "") + '" />' +
+              '<input type="text" class="wf-input" style="flex:1;" id="inpExamPlan" placeholder="План мер..." value="' + esc(chat.examNotesPlan || "") + '" />' +
+              '<button type="button" class="wf-btn wf-btn-primary" data-act="submit-blind-exam">Сохранить в отчет</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    var isRunning = chat.agentOp && (chat.agentOp.stage === "running" || chat.agentOp.stage === "approval");
+    var attachChips = chat.attachments.length ? (
+      '<div class="composer-attachments">' +
+        chat.attachments.map(function (a, idx) {
+          return '<span class="wf-badge">' + esc(a) + ' <button type="button" style="border:0;background:transparent;cursor:pointer;padding:0 2px;" data-act="remove-attachment" data-idx="' + idx + '" title="Убрать">x</button></span>';
+        }).join("") +
+      '</div>'
+    ) : "";
+
+    var attachMenu = "";
+    if (state.attachMenuOpen) {
+      var allowedProjects = getVisibleProjects();
+      var currentCtx = chat.projectId || chat.boundContextId;
+      var filesForCtx = currentCtx === "proj-portal"
+        ? ["routes/schedule.ts", "middleware/auth.ts", "package-lock.json"]
+        : (currentCtx === "proj-bot" ? ["bot/system_prompt.yaml", "Dockerfile"] : ["nginx.conf"]);
+
+      attachMenu = (
+        '<div class="composer-attach-menu">' +
+          '<div class="row-wrap" style="justify-content:space-between;">' +
+            '<strong>Прикрепить материал из разрешенного контекста:</strong>' +
+            '<button type="button" class="wf-btn wf-btn-sm" data-act="toggle-attach-menu">Закрыть</button>' +
+          '</div>' +
+          '<div class="row-wrap">' +
+            filesForCtx.map(function (fn) {
+              return '<button type="button" class="wf-btn wf-btn-sm" data-act="add-attachment" data-file="' + esc(fn) + '">+ ' + esc(fn) + '</button>';
+            }).join("") +
+          '</div>' +
+          (!chat.projectId ? (
+            '<div class="row-wrap" style="margin-top:4px;">' +
+              '<span>Явный контекст проекта для свободного чата:</span>' +
+              '<select class="wf-select" style="width:auto;" id="selFreeChatContext">' +
+                '<option value="">-- Без контекста --</option>' +
+                allowedProjects.map(function (p) {
+                  return '<option value="' + esc(p.id) + '" ' + (chat.boundContextId === p.id ? "selected" : "") + '>' + esc(p.code + " · " + p.title) + '</option>';
+                }).join("") +
+              '</select>' +
+            '</div>'
+          ) : '') +
+        '</div>'
+      );
+    }
+
+    return (
+      '<div class="composer-shell">' +
+        '<textarea class="composer-textarea" id="inpChatPrompt" rows="2" placeholder="Опишите задачу проверки или задайте вопрос агенту (' + esc(chat.pinnedVersion) + ')...">' + esc(chat.draftText || "") + '</textarea>' +
+        attachChips +
+        attachMenu +
+        '<div class="composer-bar">' +
+          '<div class="composer-left-tools">' +
+            '<button type="button" class="wf-btn wf-btn-sm" data-act="toggle-attach-menu" title="Прикрепить файлы или выбрать контекст">+ Прикрепить</button>' +
+            '<select class="wf-select" style="width:auto; padding:3px 6px; font-size:12px;" id="selAnalysisMode" aria-label="Режим анализа">' +
+              '<option value="fast" ' + (chat.analysisMode === "fast" ? "selected" : "") + '>Режим: Быстрый ответ</option>' +
+              '<option value="deep" ' + (chat.analysisMode === "deep" ? "selected" : "") + '>Режим: Глубокая проверка (с планом)</option>' +
+              '<option value="stand" ' + (chat.analysisMode === "stand" ? "selected" : "") + '>Режим: Проба на стенде</option>' +
+            '</select>' +
+            '<button type="button" class="wf-btn wf-btn-sm ' + (state.voiceListening ? "wf-btn-primary" : "") + '" data-act="toggle-voice">' +
+              (state.voiceListening ? "Запись голоса..." : "Голос") +
+            '</button>' +
+          '</div>' +
+          '<div class="composer-right-tools">' +
+            (isRunning
+              ? '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="op-cancel">Остановить выполнение</button>'
+              : '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="send-chat-prompt">Отправить</button>') +
+          '</div>' +
+        '</div>' +
       '</div>'
     );
   }
@@ -382,12 +522,12 @@
     if (!chat.agentOp) return "";
     var op = chat.agentOp;
     var stageLabels = {
-      planning: "1. Планирование (до запуска)",
-      approval: "2. Ожидает согласования пользователя (M3 допуск)",
-      running: "3. Выполнение (" + op.stepIndex + "/3)",
-      error: "4. Ошибка / Отказ модели (ручной разбор открыт)",
-      cancelled: "5. Операция отменена пользователем",
-      completed: "6. Завершено · артефакты зафиксированы за " + chat.pinnedVersion
+      planning: "Планирование",
+      approval: "Ожидает согласования перед активной пробой",
+      running: "Выполнение (" + op.stepIndex + "/3)",
+      error: "Ошибка / Отказ ИИ (ручной разбор открыт)",
+      cancelled: "Операция остановлена",
+      completed: "Завершено · артефакты привязаны к " + chat.pinnedVersion
     };
 
     var stepsHtml = op.steps.map(function (st, idx) {
@@ -399,22 +539,15 @@
     if (op.stage === "planning" || op.stage === "approval") {
       actionsHtml = (
         '<div class="row-wrap" style="margin-top:8px;">' +
-          '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="op-approve">Согласовать активную пробу и запустить</button>' +
+          '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="op-approve">Согласовать и запустить</button>' +
           '<button type="button" class="wf-btn wf-btn-sm" data-act="op-cancel">Отменить</button>' +
-        '</div>'
-      );
-    } else if (op.stage === "running") {
-      actionsHtml = (
-        '<div class="row-wrap" style="margin-top:8px;">' +
-          '<span style="font-size:12px; color:var(--ink-muted);">Прогон продолжится в фоне при переключении на другой чат.</span>' +
-          '<button type="button" class="wf-btn wf-btn-sm" data-act="op-cancel">Отменить операцию</button>' +
         '</div>'
       );
     } else if (op.stage === "error") {
       actionsHtml = (
         '<div class="row-wrap" style="margin-top:8px;">' +
-          '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="op-retry">Повторить запрос</button>' +
-          '<button type="button" class="wf-btn wf-btn-sm" data-act="set-tech-mode" data-mode="logs">Перейти к ручному разбору логов</button>' +
+          '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="op-retry">Повторить</button>' +
+          '<button type="button" class="wf-btn wf-btn-sm" data-act="set-tech-mode" data-mode="logs">Открыть исходные логи</button>' +
         '</div>'
       );
     }
@@ -422,7 +555,7 @@
     return (
       '<div class="agent-op-box">' +
         '<div class="row-wrap" style="justify-content:space-between; margin-bottom:6px;">' +
-          '<strong>Операция агента: ' + esc(stageLabels[op.stage] || op.stage) + '</strong>' +
+          '<strong>' + esc(stageLabels[op.stage] || op.stage) + '</strong>' +
           '<span class="wf-badge">Полномочие: ' + esc(op.permissionLevel) + '</span>' +
         '</div>' +
         '<div class="stack" style="gap:3px; font-size:13px;">' + stepsHtml + '</div>' +
@@ -434,45 +567,57 @@
   function renderTechPane(chat, proj) {
     if (chat.techMode === "collapsed") return "";
 
+    var boundProj = proj || (chat.boundContextId ? getProject(chat.boundContextId) : null);
+    var sizeControls = (
+      '<div class="row-wrap">' +
+        '<button type="button" class="wf-btn wf-btn-sm" data-act="set-tech-size" data-pct="34">Компактно</button>' +
+        '<button type="button" class="wf-btn wf-btn-sm" data-act="set-tech-size" data-pct="62">Широко</button>' +
+        '<button type="button" class="wf-btn wf-btn-sm" data-act="toggle-tech-fullscreen">' + (state.techFullscreen ? "Выйти из полного экрана" : "На весь экран") + '</button>' +
+        '<button type="button" class="wf-btn wf-btn-sm" data-act="set-tech-mode" data-mode="collapsed">Закрыть</button>' +
+      '</div>'
+    );
+
+    var paneClass = "w1-tech-pane" + (state.techFullscreen ? " fullscreen" : "");
+    var styleWidth = state.techFullscreen ? "" : (' style="width:' + state.techWidthPct + '%;"');
+
     if (chat.techMode === "finding") {
-      var finding = null;
-      chat.messages.forEach(function (m) {
-        if (m.findings) {
-          m.findings.forEach(function (f) {
-            if (f.id === chat.selectedFindingId) finding = f;
-          });
-        }
-      });
+      var finding = findSelectedFinding(chat);
       if (!finding) {
         return (
-          '<section class="w1-tech-pane" aria-label="Находка">' +
-            '<div class="w1-tech-head"><strong>Детали находки</strong><button type="button" class="wf-btn wf-btn-sm" data-act="set-tech-mode" data-mode="collapsed">Закрыть</button></div>' +
-            '<div class="w1-tech-body"><p>Выберите находку в чате слева.</p></div>' +
+          '<section class="' + paneClass + '"' + styleWidth + ' aria-label="Находка">' +
+            '<div class="w1-tech-head"><strong>Детали находки</strong>' + sizeControls + '</div>' +
+            '<div class="w1-tech-body"><p>Выберите находку в диалоге.</p></div>' +
           '</section>'
         );
       }
 
+      var isDiff = finding.detailKind === "diff";
       return (
-        '<section class="w1-tech-pane" aria-label="Карточка находки и дифф">' +
+        '<section class="' + paneClass + '"' + styleWidth + ' aria-label="Карточка находки">' +
           '<div class="w1-tech-head">' +
             '<div><strong>[' + esc(finding.severity) + '] ' + esc(finding.title) + '</strong> <span class="wf-badge">' + esc(chat.pinnedVersion) + '</span></div>' +
-            '<button type="button" class="wf-btn wf-btn-sm" data-act="set-tech-mode" data-mode="collapsed">Свернуть</button>' +
+            sizeControls +
           '</div>' +
           '<div class="w1-tech-body stack">' +
-            '<div><strong>Расположение:</strong> <code>' + esc(finding.location) + '</code></div>' +
-            '<div>' +
-              '<strong>Предложенная правка агента (только подготовка, не автоприменение в прод):</strong>' +
-              '<pre class="code-block">' + esc(finding.diff) + '</pre>' +
-            '</div>' +
+            '<div><strong>Файл:</strong> <code>' + esc(finding.location) + '</code></div>' +
+            '<div>' + esc(finding.summary) + '</div>' +
+            (isDiff ? (
+              '<div>' +
+                '<strong>Дифф предложенного исправления (подготовка без автоприменения):</strong>' +
+                '<pre class="code-block">' + esc(finding.diff) + '</pre>' +
+              '</div>'
+            ) : (
+              '<div class="wf-box-muted"><strong>Краткий фрагмент правки:</strong><pre class="code-block" style="margin-top:6px;">' + esc(finding.diff) + '</pre></div>'
+            )) +
             '<div>' +
               '<strong>Воспроизведение (PoC):</strong>' +
               '<pre class="code-block">' + esc(finding.poc) + '</pre>' +
             '</div>' +
             '<div class="row-wrap">' +
-              '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="set-tech-mode" data-mode="stand">Проверить пробу на стенде</button>' +
-              (state.role !== "partner"
-                ? '<button type="button" class="wf-btn wf-btn-sm" data-act="add-finding-to-report" data-fid="' + finding.id + '">+ Добавить в черновик отчета</button>'
-                : '<button type="button" class="wf-btn wf-btn-sm" data-act="partner-download-patch">Скачать дифф для разработчика</button>') +
+              '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="set-tech-mode" data-mode="stand">Проверить на стенде</button>' +
+              (chat.reportId && state.role !== "partner"
+                ? '<button type="button" class="wf-btn wf-btn-sm" data-act="add-finding-to-report" data-fid="' + finding.id + '">+ В черновик отчета</button>'
+                : (state.role === "partner" ? '<button type="button" class="wf-btn wf-btn-sm" data-act="partner-download-patch">Скачать дифф</button>' : '')) +
             '</div>' +
           '</div>' +
         '</section>'
@@ -480,35 +625,33 @@
     }
 
     if (chat.techMode === "stand") {
-      if (proj && proj.standStatus === "error") {
+      if (!boundProj) return "";
+      if (boundProj.standStatus === "error") {
         return (
-          '<section class="w1-tech-pane" aria-label="Стенд недоступен">' +
-            '<div class="w1-tech-head"><strong>Стенд приложения · ' + esc(chat.pinnedVersion) + '</strong><button type="button" class="wf-btn wf-btn-sm" data-act="set-tech-mode" data-mode="collapsed">Свернуть</button></div>' +
+          '<section class="' + paneClass + '"' + styleWidth + ' aria-label="Стенд недоступен">' +
+            '<div class="w1-tech-head"><strong>Стенд · ' + esc(chat.pinnedVersion) + '</strong>' + sizeControls + '</div>' +
             '<div class="w1-tech-body">' +
               '<div class="wf-box-dashed stack">' +
-                '<strong>Стенд временно недоступен (T14): таймаут изолированного контейнера ' + esc(proj.targetUrl) + '</strong>' +
-                '<p style="margin:0;">Данные диалога и черновика отчета сохранены.</p>' +
-                '<div class="row-wrap"><button type="button" class="wf-btn wf-btn-primary" data-act="toggle-stand-err" data-proj="' + proj.id + '">Повторить подключение</button></div>' +
+                '<strong>Стенд временно недоступен (T14): таймаут ' + esc(boundProj.targetUrl) + '</strong>' +
+                '<p style="margin:0;">Диалог и накопленные артефакты сохранены.</p>' +
+                '<div class="row-wrap"><button type="button" class="wf-btn wf-btn-primary" data-act="toggle-stand-err" data-proj="' + boundProj.id + '">Повторить подключение</button></div>' +
               '</div>' +
             '</div>' +
           '</section>'
         );
       }
       return (
-        '<section class="w1-tech-pane" aria-label="Стенд приложения">' +
-          '<div class="w1-tech-head">' +
-            '<strong>Ручной стенд · ' + esc(proj ? proj.targetUrl : "") + ' (' + esc(chat.pinnedVersion) + ')</strong>' +
-            '<button type="button" class="wf-btn wf-btn-sm" data-act="set-tech-mode" data-mode="collapsed">Свернуть</button>' +
-          '</div>' +
+        '<section class="' + paneClass + '"' + styleWidth + ' aria-label="Стенд приложения">' +
+          '<div class="w1-tech-head"><strong>Стенд · ' + esc(boundProj.targetUrl) + ' (' + esc(chat.pinnedVersion) + ')</strong>' + sizeControls + '</div>' +
           '<div class="w1-tech-body stack">' +
             '<div class="wf-box-muted stack">' +
               '<div class="row-wrap" style="justify-content:space-between;">' +
-                '<strong>HTTP-проба на изолированном стенде</strong>' +
+                '<strong>Ручная проба в изолированном контуре</strong>' +
                 '<span class="wf-badge">Полномочие: Проверка</span>' +
               '</div>' +
               '<code>GET /api/group/14 (авторизован как группа 11)</code>' +
               '<div class="row-wrap">' +
-                '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="run-stand-probe">Выполнить запрос на ' + esc(chat.pinnedVersion) + '</button>' +
+                '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="run-stand-probe">Выполнить запрос</button>' +
                 (chat.pinnedVersion === "v1.3" && state.role === "l1"
                   ? '<button type="button" class="wf-btn wf-btn-sm" data-act="mark-manual-retest">Подтвердить ручной ре-тест v1.3 (T15)</button>'
                   : '') +
@@ -526,16 +669,41 @@
     }
 
     // techMode === "logs"
+    // Проверка изоляции: если это свободный чат без явно выбранного разрешенного контекста, логи других проектов скрыты!
+    if (!chat.projectId && !chat.taskId && !chat.boundContextId) {
+      var allowedForPick = getVisibleProjects();
+      return (
+        '<section class="' + paneClass + '"' + styleWidth + ' aria-label="Логи без контекста">' +
+          '<div class="w1-tech-head"><strong>Логи · Контекст не выбран</strong>' + sizeControls + '</div>' +
+          '<div class="w1-tech-body stack">' +
+            '<div class="wf-box-dashed stack">' +
+              '<strong>Изоляция данных (T01/T13): в свободном чате логи проектов и организаций недоступны без явного выбора.</strong>' +
+              '<p style="margin:0;">Выберите разрешенный объект для подключения его журналов или откройте задачу из W2:</p>' +
+              '<div class="row-wrap">' +
+                allowedForPick.map(function (p) {
+                  return '<button type="button" class="wf-btn wf-btn-sm" data-act="bind-free-chat-ctx" data-proj="' + p.id + '">Подключить ' + esc(p.code + " · " + p.title) + '</button>';
+                }).join("") +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</section>'
+      );
+    }
+
+    var effectiveProjId = chat.projectId || chat.boundContextId;
     var logs = state.rawLogs.filter(function (l) {
-      if (chat.taskId && l.taskId !== chat.taskId && l.projectId !== chat.projectId) return false;
-      if (chat.projectId && !chat.taskId && l.projectId !== chat.projectId) return false;
+      if (chat.taskId) {
+        if (l.taskId !== chat.taskId && (!effectiveProjId || l.projectId !== effectiveProjId)) return false;
+      } else if (effectiveProjId) {
+        if (l.projectId !== effectiveProjId) return false;
+      }
       if (chat.logsSource !== "all" && l.source !== chat.logsSource) return false;
       if (chat.logsQuery && l.rawText.toLowerCase().indexOf(chat.logsQuery.toLowerCase()) === -1) return false;
       return true;
     });
 
     var sources = [];
-    state.rawLogs.forEach(function (l) {
+    logs.forEach(function (l) {
       if (sources.indexOf(l.source) === -1) sources.push(l.source);
     });
 
@@ -543,48 +711,61 @@
       ? '<span class="wf-badge wf-badge-solid">Только исходные обезличенные события (выводы ИИ скрыты сервером)</span>'
       : (
         '<div class="tabs-bar">' +
-          '<button type="button" class="tab-btn ' + (chat.logsTab === "raw" ? "active" : "") + '" data-act="set-logs-tab" data-tab="raw">Исходные обезличенные события (до фильтра ИИ)</button>' +
+          '<button type="button" class="tab-btn ' + (chat.logsTab === "raw" ? "active" : "") + '" data-act="set-logs-tab" data-tab="raw">Исходные обезличенные события</button>' +
           '<button type="button" class="tab-btn ' + (chat.logsTab === "agent" ? "active" : "") + '" data-act="set-logs-tab" data-tab="agent">Выводы и группировка агента</button>' +
         '</div>'
       );
 
     return (
-      '<section class="w1-tech-pane" aria-label="Развернутые логи">' +
+      '<section class="' + paneClass + '"' + styleWidth + ' aria-label="Развернутые логи">' +
         '<div class="w1-tech-head">' +
-          '<strong>Развернутые логи · ' + esc(chat.pinnedVersion) + '</strong>' +
-          '<div class="row-wrap">' +
-            '<button type="button" class="wf-btn wf-btn-sm" data-act="export-logs">Выгрузить (без ПДн)</button>' +
-            '<button type="button" class="wf-btn wf-btn-sm" data-act="set-tech-mode" data-mode="collapsed">Свернуть</button>' +
-          '</div>' +
+          '<strong>Логи · ' + esc(boundProj ? boundProj.title : chat.pinnedVersion) + '</strong>' +
+          sizeControls +
         '</div>' +
         '<div class="w1-tech-body stack">' +
           '<div class="row-wrap">' +
-            '<input type="text" class="wf-input" style="flex:1; min-width:180px;" id="inpLogSearch" placeholder="Поиск по тексту событий..." value="' + esc(chat.logsQuery) + '" />' +
+            '<input type="text" class="wf-input" style="flex:1; min-width:160px;" id="inpLogSearch" placeholder="Поиск по событиям..." value="' + esc(chat.logsQuery) + '" />' +
             '<select class="wf-select" style="width:auto;" id="selLogSource">' +
               '<option value="all">Все узлы</option>' +
               sources.map(function (s) {
                 return '<option value="' + esc(s) + '" ' + (chat.logsSource === s ? "selected" : "") + '>' + esc(s) + '</option>';
               }).join("") +
             '</select>' +
-            '<select class="wf-select" style="width:auto;" id="selLogPeriod">' +
-              '<option value="today_09">Сегодня 09:00 - 10:00</option>' +
-              '<option value="shift_24h">За 24 часа</option>' +
-            '</select>' +
+            '<button type="button" class="wf-btn wf-btn-sm" data-act="export-logs">Выгрузить</button>' +
           '</div>' +
           tabsHtml +
           '<table class="wf-table">' +
-            '<thead><tr><th>Время</th><th>Узел</th><th>' + (chat.logsTab === "agent" && !chat.blindNoAi ? "Группировка / вердикт ИИ" : "Сырое обезличенное событие") + '</th><th>Действие</th></tr></thead>' +
+            '<thead><tr><th>Время</th><th>Узел</th><th>' + (chat.logsTab === "agent" && !chat.blindNoAi ? "Вердикт / группировка ИИ" : "Исходное событие") + '</th><th>Действие</th></tr></thead>' +
             '<tbody>' +
               (logs.length ? logs.map(function (l) {
                 var cellText = (chat.logsTab === "agent" && !chat.blindNoAi)
-                  ? (l.agentNote || "Не классифицировано") + (l.aiTaggedNoise ? " [ПОМЕЧЕНО КАК ШУМ ИИ]" : "")
+                  ? (l.agentNote || "Не классифицировано") + (l.aiTaggedNoise ? " [ШУМ ИИ]" : "")
                   : l.rawText;
+
+                var actionCell = "";
+                if (state.stopRuleActive && state.role === "l2" && l.isCriticalMiss && chat.logsTab === "raw") {
+                  if (state.stopRuleReview.reviewedByL2) {
+                    actionCell = '<span class="wf-badge wf-badge-solid">Проверено L2</span>';
+                  } else {
+                    actionCell = (
+                      '<div class="stack" style="gap:4px;">' +
+                        '<input type="text" class="wf-input" id="inpStopReviewNote" placeholder="Комментарий пересмотра..." value="' + esc(state.stopRuleReview.note) + '" />' +
+                        '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="l2-verify-missed-log">Подтвердить пропуск вручную (T03)</button>' +
+                      '</div>'
+                    );
+                  }
+                } else if (chat.reportId && state.role !== "partner") {
+                  actionCell = '<button type="button" class="wf-btn wf-btn-sm" data-act="add-log-to-report" data-lid="' + l.id + '">+ В отчет</button>';
+                } else {
+                  actionCell = '<span class="wf-badge wf-badge-muted">Чтение</span>';
+                }
+
                 return (
                   '<tr>' +
                     '<td><code>' + esc(l.time) + '</code></td>' +
                     '<td><code>' + esc(l.source) + '</code></td>' +
                     '<td>' + esc(cellText) + '</td>' +
-                    '<td><button type="button" class="wf-btn wf-btn-sm" data-act="add-log-to-report" data-lid="' + l.id + '">+ В отчет</button></td>' +
+                    '<td>' + actionCell + '</td>' +
                   '</tr>'
                 );
               }).join("") : '<tr><td colspan="4">Совпадений не найдено.</td></tr>') +
@@ -598,79 +779,99 @@
   function renderW1Chat() {
     var chat = getChat(state.activeChatId) || state.chats[0];
     var proj = chat.projectId ? getProject(chat.projectId) : null;
-    var narrowClass = chat.techMode !== "collapsed" ? "narrow" : "";
-
-    var msgsHtml = chat.messages.map(function (m) {
-      var isUser = m.author === "Вы";
-      var findingsHtml = "";
-      if (m.findings && m.findings.length) {
-        findingsHtml = '<div class="msg-findings">' + m.findings.map(function (f) {
-          var sel = chat.techMode === "finding" && chat.selectedFindingId === f.id;
-          return (
-            '<div class="finding-row ' + (sel ? "selected" : "") + '">' +
-              '<div><strong>[' + esc(f.severity) + ']</strong> ' + esc(f.title) + ' <span style="color:var(--ink-muted)">(' + esc(f.location) + ')</span></div>' +
-              '<button type="button" class="wf-btn wf-btn-sm" data-act="inspect-finding" data-fid="' + f.id + '">Открыть дифф / PoC</button>' +
-            '</div>'
-          );
-        }).join("") + '</div>';
-      }
-      return (
-        '<div class="msg-card ' + (isUser ? "user" : "agent") + '">' +
-          '<div class="msg-meta"><strong>' + esc(m.author) + '</strong><span>' + esc(m.time) + '</span></div>' +
-          '<div>' + esc(m.text) + '</div>' +
-          findingsHtml +
-        '</div>'
-      );
-    }).join("");
+    var boundProj = proj || (chat.boundContextId ? getProject(chat.boundContextId) : null);
 
     var aiDownNote = (state.aiUnavailable && !chat.blindNoAi)
-      ? '<div class="wf-box-dashed" style="margin:8px 14px 0;"><strong>Локальный ИИ временно недоступен (T23).</strong> Внешние вызовы заблокированы, данные ОУ остаются в контуре. Доступны ручной разбор исходных логов, стенд и передача отчета L2.</div>'
+      ? '<div class="wf-box-dashed" style="margin:8px 16px 0;"><strong>Локальный ИИ временно недоступен (T23).</strong> Внешние вызовы заблокированы. Доступны ручной разбор исходных логов, стенд и передача отчета L2.</div>'
       : '';
 
-    var composerHtml = "";
-    if (chat.blindNoAi) {
-      composerHtml = (
-        '<div class="chat-composer">' +
-          '<div class="wf-box-dashed" style="margin-bottom:4px;">' +
-            '<strong>СЕРВЕРНАЯ ИЗОЛЯЦИЯ ЗАЧЕТА БЕЗ ИИ (T06):</strong> Подсказки ИИ отключены на сервере, перенос И-1049 в другие чаты заблокирован. Зафиксируйте собственный вывод по исходным логам справа.' +
-          '</div>' +
-          '<div class="row-wrap">' +
-            '<input type="text" class="wf-input" style="flex:1;" id="inpExamCause" placeholder="Ваша причина инцидента (напр.: подбор пароля SSH, открыт порт 22)..." value="' + esc(chat.examNotesCause || "") + '" />' +
-            '<input type="text" class="wf-input" style="flex:1;" id="inpExamPlan" placeholder="План мер..." value="' + esc(chat.examNotesPlan || "") + '" />' +
-            '<button type="button" class="wf-btn wf-btn-primary" data-act="submit-blind-exam">Сохранить в отчет и сдать L2</button>' +
-          '</div>' +
-        '</div>'
-      );
-    } else {
-      composerHtml = (
-        '<div class="chat-composer">' +
-          '<div class="chat-composer-row">' +
-            '<input type="text" class="wf-input" id="inpChatPrompt" placeholder="Спросить КиберЩит или поставить задачу агенту (для ' + esc(chat.pinnedVersion) + ')..." value="' + esc(chat.draftText || "") + '" />' +
-            '<button type="button" class="wf-btn wf-btn-primary" data-act="send-chat-prompt">Отправить</button>' +
-          '</div>' +
-          '<div class="chat-composer-tools">' +
-            '<div class="row-wrap">' +
-              '<button type="button" class="wf-btn wf-btn-sm wf-btn-dashed" data-act="test-cross-chat-isolation" title="Проверка серверной изоляции И-1049 (T06)">+ Прикрепить И-1049 (проверка T06)</button>' +
-              '<button type="button" class="wf-btn wf-btn-sm" data-act="start-agent-op">Запустить глубокую проверку (план -> согласование -> фон)</button>' +
-              (state.role === "partner" && proj ? '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="partner-request-audit" data-proj="' + proj.id + '">Запросить аудит у эксперта</button>' : '') +
+    var isEmptyNewChat = chat.messages.length === 0 && !chat.agentOp;
+    var showTech = chat.techMode !== "collapsed";
+    var hideChatInFullscreen = showTech && state.techFullscreen;
+
+    var chatColumnHtml = "";
+    if (!hideChatInFullscreen) {
+      if (isEmptyNewChat) {
+        // Состояние 1: Новый чат -> никаких системных сообщений сверху, композер в центральной области!
+        chatColumnHtml = (
+          '<section class="w1-chat-pane ' + (showTech ? "split" : "") + '" aria-label="Новый чат">' +
+            '<div class="chat-empty-stage">' +
+              '<div class="chat-empty-inner">' +
+                '<div class="chat-empty-head">' +
+                  '<h2 style="margin:0 0 4px;">' + esc(boundProj ? (boundProj.title + " · " + chat.pinnedVersion) : "Новая рабочая сессия") + '</h2>' +
+                  '<div style="color:var(--ink-muted);">Поставьте задачу агенту, прикрепите код/отчет или выберите режим проверки.</div>' +
+                '</div>' +
+                renderUnifiedComposer(chat) +
+              '</div>' +
             '</div>' +
-            '<span style="color:var(--ink-muted)">Уровень рассуждения: Средний | Голос</span>' +
-          '</div>' +
-        '</div>'
-      );
+          '</section>'
+        );
+      } else {
+        // Состояние 2: Активная работа -> ограниченная ширина ленты, композер внизу, без коробок вокруг ответов агента
+        var msgsHtml = chat.messages.map(function (m) {
+          var isUser = m.author === "Вы";
+          var findingsHtml = "";
+          if (m.findings && m.findings.length) {
+            findingsHtml = '<div class="msg-findings">' + m.findings.map(function (f) {
+              var sel = chat.techMode === "finding" && chat.selectedFindingId === f.id;
+              return (
+                '<div class="finding-row ' + (sel ? "selected" : "") + '">' +
+                  '<div><strong>[' + esc(f.severity) + ']</strong> ' + esc(f.title) + ' <span style="color:var(--ink-muted)">(' + esc(f.location) + ')</span></div>' +
+                  '<button type="button" class="wf-btn wf-btn-sm" data-act="inspect-finding" data-fid="' + f.id + '">' +
+                    (f.detailKind === "diff" ? "Открыть дифф / PoC" : "Подробнее") +
+                  '</button>' +
+                '</div>'
+              );
+            }).join("") + '</div>';
+          }
+          var inlineBox = m.inlineArtifact
+            ? '<div class="inline-artifact-box"><strong>Встроенный результат:</strong> ' + esc(m.inlineArtifact) + '</div>'
+            : '';
+
+          if (isUser) {
+            return (
+              '<div class="turn-user">' +
+                '<div class="turn-meta"><strong>Вы</strong><span>' + esc(m.time) + '</span></div>' +
+                '<div class="turn-body">' + esc(m.text) + '</div>' +
+              '</div>'
+            );
+          }
+          return (
+            '<div class="turn-agent">' +
+              '<div class="turn-meta"><strong>' + esc(m.author) + '</strong><span>' + esc(m.time) + '</span></div>' +
+              '<div class="turn-body">' + esc(m.text) + '</div>' +
+              inlineBox +
+              findingsHtml +
+            '</div>'
+          );
+        }).join("");
+
+        chatColumnHtml = (
+          '<section class="w1-chat-pane ' + (showTech ? "split" : "") + '" aria-label="Диалог сессии">' +
+            '<div class="chat-messages">' +
+              '<div class="chat-stream">' +
+                msgsHtml +
+                renderAgentOperationBox(chat) +
+              '</div>' +
+            '</div>' +
+            '<div class="composer-dock">' +
+              renderUnifiedComposer(chat) +
+            '</div>' +
+          '</section>'
+        );
+      }
     }
+
+    var resizerHtml = (showTech && !state.techFullscreen)
+      ? '<div class="w1-resizer" id="w1Resizer" role="separator" aria-orientation="vertical" title="Потяните для изменения ширины панели">||</div>'
+      : '';
 
     return (
       renderW1Topbar(chat, proj) +
       aiDownNote +
       '<div class="w1-workspace">' +
-        '<section class="w1-chat-pane ' + narrowClass + '" aria-label="Диалог сессии">' +
-          '<div class="chat-messages">' +
-            msgsHtml +
-            renderAgentOperationBox(chat) +
-          '</div>' +
-          composerHtml +
-        '</section>' +
+        chatColumnHtml +
+        resizerHtml +
         renderTechPane(chat, proj) +
       '</div>'
     );
@@ -686,14 +887,11 @@
       return (
         '<div class="page-scroll">' +
           '<div class="page-header">' +
-            '<div><h2 style="margin:0;">Запросы на аудит (W2)</h2><span style="color:var(--ink-muted)">Подача сборок на ручной аудит и контроль статуса (с учетом закрытых заказов NDA, T20)</span></div>' +
-            '<button type="button" class="wf-btn wf-btn-primary" data-act="partner-create-order">+ Создать запрос на аудит</button>' +
+            '<div><h2 style="margin:0;">Запросы на аудит (W2)</h2><span style="color:var(--ink-muted)">Подача сборок на ручной аудит (включая закрытые заказы NDA, T20)</span></div>' +
           '</div>' +
-          '<div class="wf-box-muted row-wrap" style="justify-content:space-between;">' +
-            '<span><strong>Примечание MVP:</strong> витрина «Кандидаты» исключена из текущего релиза; закрытые заказы работают через допуск наставника L2 и NDA.</span>' +
-          '</div>' +
+          '<div class="wf-box-muted">Витрина «Кандидаты» вынесена за пределы MVP; закрытые заказы работают через допуск L2 и NDA.</div>' +
           '<table class="wf-table">' +
-            '<thead><tr><th>Проект и версия</th><th>Режим доступа</th><th>Статус проверки</th><th>Действие</th></tr></thead>' +
+            '<thead><tr><th>Проект и версия</th><th>Режим</th><th>Статус проверки</th><th>Действие</th></tr></thead>' +
             '<tbody>' +
               myOrders.map(function (t) {
                 var p = getProject(t.projectId);
@@ -709,7 +907,7 @@
             '</tbody>' +
           '</table>' +
           '<div class="wf-box">' +
-            '<h3 style="margin:0 0 8px;">Быстрая подача новой заявки</h3>' +
+            '<h3 style="margin:0 0 8px;">Подать новую заявку на аудит</h3>' +
             '<div class="row-wrap">' +
               '<select class="wf-select" style="width:auto;" id="selPartnerProj">' +
                 myProjects.map(function (p) { return '<option value="' + p.id + '">' + esc(p.title) + ' (' + esc(p.selectedVersionId) + ')</option>'; }).join("") +
@@ -731,7 +929,7 @@
       : [
           { id: "available", label: "Доступные задачи / Инциденты" },
           { id: "my", label: "Собственная работа" },
-          { id: "review", label: "Ожидают решения (отчеты + СТОП ИИ)" }
+          { id: "review", label: "Ожидают решения" }
         ];
 
     var filteredTasks = state.tasks.filter(function (t) {
@@ -774,30 +972,19 @@
       );
     }).join("");
 
-    var expertExtra = "";
-    if (role === "l2" && activeTab === "review") {
-      expertExtra = (
-        '<div class="wf-box-dashed row-wrap" style="justify-content:space-between;">' +
-          '<span><strong>Входящие на решение эксперта:</strong> отчеты стажеров, независимая аттестация (0-6), стоп-сигнал качества ИИ.</span>' +
-          '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="nav-w3">Перейти к проверке отчетов (W3)</button>' +
-        '</div>'
-      );
-    }
-
     return (
       '<div class="page-scroll">' +
         '<div class="page-header">' +
-          '<div><h2 style="margin:0;">Задачи (W2)</h2><span style="color:var(--ink-muted)">' + (role === "l1" ? "Бронь до 2 слотов на 24 часа; контрольные без ИИ назначаются наставником в Мои задачи" : "Очередь смены и решения эксперта L2") + '</span></div>' +
+          '<div><h2 style="margin:0;">Задачи (W2)</h2><span style="color:var(--ink-muted)">' + (role === "l1" ? "Бронь до 2 слотов на 24 часа; зачетные задачи без ИИ назначаются наставником сразу в Мои задачи" : "Очередь смены и решения эксперта L2") + '</span></div>' +
           '<div class="tabs-bar">' +
             tabs.map(function (tb) {
               return '<button type="button" class="tab-btn ' + (activeTab === tb.id ? "active" : "") + '" data-act="set-w2-tab" data-tab="' + tb.id + '">' + esc(tb.label) + '</button>';
             }).join("") +
           '</div>' +
         '</div>' +
-        expertExtra +
         '<table class="wf-table">' +
-          '<thead><tr><th>Задание и привязка к версии</th><th>Срок / Статус брони</th><th>Действия</th></tr></thead>' +
-          '<tbody>' + (rowsHtml || '<tr><td colspan="3">В этой вкладке сейчас нет задач.</td></tr>') + '</tbody>' +
+          '<thead><tr><th>Задание и версия</th><th>Срок / Бронь</th><th>Действия</th></tr></thead>' +
+          '<tbody>' + (rowsHtml || '<tr><td colspan="3">Задач нет.</td></tr>') + '</tbody>' +
         '</table>' +
       '</div>'
     );
@@ -821,40 +1008,77 @@
 
     var stateLabels = {
       draft: "Черновик стажера",
-      submitted: "Отправлен наставнику (ожидает ревью)",
+      submitted: "Отправлен наставнику",
       returned: "Возвращен с замечаниями",
       verdict_sent: "Вердикт отправлен заказчику",
       passport_issued: "КиберПаспорт КП-031 выпущен"
     };
 
+    // Узкий левый список (270px)
     var listHtml = visibleReports.map(function (r) {
       var active = rep && rep.id === r.id;
       return (
-        '<button type="button" class="tree-chat-btn ' + (active ? "active" : "") + '" style="border:1px solid var(--line); padding:8px;" data-act="select-report" data-rep="' + r.id + '">' +
-          '<div><strong>' + esc(r.title) + '</strong><div style="font-size:12px; color:var(--ink-muted);">' + esc(stateLabels[r.lifecycleState]) + ' · редакций: ' + r.revisions.length + '</div></div>' +
-          '<span class="wf-badge">' + esc(r.versionLabel) + '</span>' +
+        '<button type="button" class="tree-chat-btn ' + (active ? "active" : "") + '" style="border:1px solid var(--line); padding:8px; flex-direction:column; align-items:flex-start;" data-act="select-report" data-rep="' + r.id + '">' +
+          '<strong>' + esc(r.title) + '</strong>' +
+          '<div style="font-size:12px; color:var(--ink-muted);">' + esc(stateLabels[r.lifecycleState]) + ' · ред. ' + r.revisions.length + '</div>' +
         '</button>'
       );
     }).join("");
 
     var detailHtml = "";
     if (!rep) {
-      detailHtml = '<div class="wf-box"><p>Для роли Заказчик пока нет утвержденных вердиктов (черновики стажеров скрыты до проверки L2).</p></div>';
+      detailHtml = '<div class="wf-box"><p>Для заказчика пока нет утвержденных вердиктов (черновики стажеров скрыты до проверки экспертом L2).</p></div>';
     } else {
       var proj = rep.projectId ? getProject(rep.projectId) : null;
       var verObj = proj ? proj.versions.find(function (v) { return v.label === rep.versionLabel; }) : null;
-      var revisionsHtml = rep.revisions.map(function (rv) {
+      var activeCount = rep.artifacts.filter(function (a) { return !a.excluded; }).length;
+      var findingCount = rep.artifacts.filter(function (a) { return a.kind === "finding" && !a.excluded; }).length;
+
+      // Полноценные раскрываемые доказательства с исключением/восстановлением
+      var artifactsHtml = rep.artifacts.map(function (a) {
+        var isOpen = !!state.expandedArtifactIds[a.id];
         return (
-          '<tr>' +
+          '<div class="wf-box-muted" style="padding:8px 10px; opacity:' + (a.excluded ? "0.55" : "1") + ';">' +
+            '<div class="row-wrap" style="justify-content:space-between;">' +
+              '<div>' +
+                '<span class="wf-badge">' + esc(a.severity) + '</span> ' +
+                '<strong style="' + (a.excluded ? "text-decoration:line-through;" : "") + '">' + esc(a.title) + '</strong>' +
+              '</div>' +
+              '<div class="row-wrap">' +
+                '<button type="button" class="wf-btn wf-btn-sm" data-act="toggle-artifact-detail" data-aid="' + a.id + '">' + (isOpen ? "Свернуть" : "Открыть доказательство") + '</button>' +
+                ((role === "l1" && (rep.lifecycleState === "draft" || rep.lifecycleState === "returned"))
+                  ? '<button type="button" class="wf-btn wf-btn-sm" data-act="toggle-artifact-exclude" data-rep="' + rep.id + '" data-aid="' + a.id + '">' + (a.excluded ? "Восстановить" : "Исключить") + '</button>'
+                  : '') +
+              '</div>' +
+            '</div>' +
+            (isOpen ? '<pre class="code-block" style="margin-top:8px;">' + esc(a.content) + '</pre>' : '') +
+          '</div>'
+        );
+      }).join("");
+
+      // Интерактивная история редакций
+      var selectedRevObj = rep.revisions.find(function (rv) { return rv.rev === state.selectedRevisionNum; }) || rep.revisions[rep.revisions.length - 1];
+      var revisionsTable = rep.revisions.map(function (rv) {
+        var isSel = selectedRevObj && selectedRevObj.rev === rv.rev;
+        return (
+          '<tr style="background:' + (isSel ? "var(--bg-subtle)" : "transparent") + ';">' +
             '<td><code>#' + rv.rev + '</code></td>' +
             '<td>' + esc(rv.time) + '</td>' +
             '<td><strong>' + esc(rv.status) + '</strong></td>' +
-            '<td>' + esc(rv.note) + '</td>' +
+            '<td><button type="button" class="wf-btn wf-btn-sm" data-act="select-revision" data-rev="' + rv.rev + '">Просмотреть</button></td>' +
           '</tr>'
         );
       }).join("");
 
-      // Блок аттестации и перепроверки L2-2 (T19)
+      var revInspectorHtml = selectedRevObj ? (
+        '<div class="wf-box-dashed" style="margin-top:6px;">' +
+          '<div><strong>Редакция #' + selectedRevObj.rev + ' (' + esc(selectedRevObj.status) + '):</strong></div>' +
+          '<div style="margin-top:4px;"><strong>Замечание наставника:</strong> ' + esc(selectedRevObj.note) + '</div>' +
+          '<div style="margin-top:4px; font-size:12px; color:var(--ink-muted);"><strong>Снимок текста редакции:</strong> ' + esc(selectedRevObj.summarySnapshot) + '</div>' +
+        '</div>'
+      ) : "";
+
+      // Блок аттестации и L2-2 (T19)
       var assessmentHtml = "";
       if (rep.assessment && (role === "l2" || role === "l1")) {
         var asmt = rep.assessment;
@@ -862,36 +1086,35 @@
         assessmentHtml = (
           '<div class="wf-box-dashed stack">' +
             '<div class="row-wrap" style="justify-content:space-between;">' +
-              '<strong>Аттестация без ИИ: рубрика 0-6 (порог >= 5/6) и независимая перепроверка L2-2 (T19)</strong>' +
+              '<strong>Аттестация без ИИ: рубрика 0-6 (порог >= 5/6) и перепроверка L2-2 (T19)</strong>' +
               (role === "l2" ? '<button type="button" class="wf-btn wf-btn-sm" data-act="toggle-l2-blind-mode">' + (state.l2BlindReviewerMode ? "Режим: Второй эксперт L2-2" : "Режим: Первый наставник L2-1") + '</button>' : '') +
             '</div>' +
-            '<div>Первичная оценка L2-1: ' + (hideFirstScore ? '<span class="wf-badge wf-badge-solid">СКРЫТО от L2-2 до вынесения независимой оценки!</span>' : ('<strong>' + asmt.scoreL2_1 + ' / 6</strong> (' + esc(asmt.reviewerL2_1) + ')')) + '</div>' +
-            '<div>Независимая перепроверка (L2-2 != L2-1): ' + (asmt.scoreL2_2 !== null ? ('<strong>' + asmt.scoreL2_2 + ' / 6</strong> (' + esc(asmt.reviewerL2_2) + ')') : '<em>Ожидает независимого решения L2-2</em>') + '</div>' +
+            '<div>Оценка L2-1: ' + (hideFirstScore ? '<span class="wf-badge wf-badge-solid">СКРЫТО от L2-2 до его решения</span>' : ('<strong>' + asmt.scoreL2_1 + ' / 6</strong> (' + esc(asmt.reviewerL2_1) + ')')) + '</div>' +
+            '<div>Независимая проверка L2-2: ' + (asmt.scoreL2_2 !== null ? ('<strong>' + asmt.scoreL2_2 + ' / 6</strong> (' + esc(asmt.reviewerL2_2) + ')') : '<em>Ожидает L2-2</em>') + '</div>' +
             (role === "l2" && state.l2BlindReviewerMode && asmt.scoreL2_2 === null
               ? '<div class="row-wrap">' +
-                  '<input type="number" min="0" max="6" id="inpL22Score" class="wf-input" style="width:90px;" value="5" />' +
-                  '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="l22-submit-score" data-rep="' + rep.id + '">Вынести независимую оценку L2-2</button>' +
+                  '<input type="number" min="0" max="6" id="inpL22Score" class="wf-input" style="width:80px;" value="5" />' +
+                  '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="l22-submit-score" data-rep="' + rep.id + '">Вынести оценку L2-2</button>' +
                 '</div>'
               : '') +
             (role === "l2"
-              ? '<div class="row-wrap">' +
-                  '<button type="button" class="wf-btn wf-btn-sm" data-act="export-scos" data-rep="' + rep.id + '" ' + (asmt.scoreL2_2 === null ? "disabled" : "") + '>' +
-                    (asmt.scosExportedAt ? ("Зачет передан в ГИС СЦОС (" + asmt.scosExportedAt + ")") : "Передать зачет 5/6 в ГИС СЦОС") +
-                  '</button>' +
-                '</div>'
+              ? '<div><button type="button" class="wf-btn wf-btn-sm" data-act="export-scos" data-rep="' + rep.id + '" ' + (asmt.scoreL2_2 === null ? "disabled" : "") + '>' +
+                  (asmt.scosExportedAt ? ("Зачет передан в ГИС СЦОС (" + asmt.scosExportedAt + ")") : "Передать зачет в ГИС СЦОС") +
+                '</button></div>'
               : '') +
           '</div>'
         );
       }
 
-      // Блок действий по ролям
       var roleActionsHtml = "";
       if (role === "l1" && (rep.lifecycleState === "draft" || rep.lifecycleState === "returned")) {
         roleActionsHtml = (
           '<div class="stack">' +
-            '<label><strong>Резюме стажера (добавьте выводы к автособранным артефактам):</strong></label>' +
+            '<label for="txtDraftSummary"><strong>Итоговые выводы по документу (включено доказательств: ' + activeCount + ', находок: ' + findingCount + '):</strong></label>' +
             '<textarea class="wf-textarea" rows="3" id="txtDraftSummary">' + esc(rep.draftSummary) + '</textarea>' +
-            '<div class="row-wrap"><button type="button" class="wf-btn wf-btn-primary" data-act="l1-submit-report" data-rep="' + rep.id + '">Отправить автоматически привязанному наставнику</button></div>' +
+            '<div class="row-wrap">' +
+              '<button type="button" class="wf-btn wf-btn-primary" data-act="l1-submit-report" data-rep="' + rep.id + '">Проверить полноту и отправить наставнику</button>' +
+            '</div>' +
           '</div>'
         );
       } else if (role === "l2") {
@@ -899,17 +1122,21 @@
         var passportIssuedVer = proj && proj.versions.find(function (v) { return !!v.passportId; });
         roleActionsHtml = (
           '<div class="stack">' +
+            '<div>' +
+              '<label for="txtMentorRemark" style="display:block; margin-bottom:4px;"><strong>Замечание при возврате или комментарий вердикта:</strong></label>' +
+              '<input type="text" class="wf-input" id="txtMentorRemark" placeholder="Укажите конкретное замечание к доказательствам или резюме..." />' +
+            '</div>' +
             '<div class="row-wrap">' +
-              '<button type="button" class="wf-btn" data-act="l2-return-report" data-rep="' + rep.id + '">Вернуть стажеру с замечаниями (новая редакция)</button>' +
-              '<button type="button" class="wf-btn wf-btn-primary" data-act="l2-send-verdict" data-rep="' + rep.id + '">Утвердить и отправить вердикт заказчику</button>' +
+              '<button type="button" class="wf-btn" data-act="l2-return-report" data-rep="' + rep.id + '">Вернуть с замечанием</button>' +
+              '<button type="button" class="wf-btn wf-btn-primary" data-act="l2-send-verdict" data-rep="' + rep.id + '">Отправить вердикт заказчику</button>' +
               (rep.projectId === "proj-school15"
-                ? '<button type="button" class="wf-btn" data-act="l2-send-nkcki" data-rep="' + rep.id + '">' + (rep.nkckiReceipt ? ("Квитанция НКЦКИ: " + rep.nkckiReceipt) : "Зафиксировать карточку НКЦКИ (187-ФЗ)") + '</button>'
+                ? '<button type="button" class="wf-btn" data-act="l2-send-nkcki" data-rep="' + rep.id + '">' + (rep.nkckiReceipt ? ("Квитанция НКЦКИ: " + rep.nkckiReceipt) : "Зафиксировать в НКЦКИ (187-ФЗ)") + '</button>'
                 : '') +
             '</div>' +
             (proj && proj.id === "proj-portal"
               ? '<div class="wf-box-muted row-wrap" style="justify-content:space-between;">' +
-                  '<span>' + (passportIssuedVer ? ('Выпущен паспорт: <strong>' + passportIssuedVer.passportId + '</strong> для сборки <strong>' + passportIssuedVer.label + '</strong>') : 'Выпуск КиберПаспорта КП-031 доступен для чистой сборки v1.3 после ручного ре-теста L1 (T08/T15).') + '</span>' +
-                  '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="l2-issue-passport" data-proj="' + proj.id + '" ' + (canIssuePassport ? "" : "disabled") + '>Выпустить КиберПаспорт на v1.3</button>' +
+                  '<span>' + (passportIssuedVer ? ('Выпущен паспорт: <strong>' + passportIssuedVer.passportId + '</strong> (' + passportIssuedVer.label + ')') : 'КиберПаспорт КП-031 доступен для чистой версии v1.3 после ручного ре-теста L1.') + '</span>' +
+                  '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="l2-issue-passport" data-proj="' + proj.id + '" ' + (canIssuePassport ? "" : "disabled") + '>Выпустить КиберПаспорт КП-031</button>' +
                 '</div>'
               : '') +
           '</div>'
@@ -917,10 +1144,8 @@
       } else if (role === "partner") {
         roleActionsHtml = (
           '<div class="wf-box-muted">' +
-            '<strong>Результат проверки для заказчика:</strong> ' + esc(rep.customerVerdictText || rep.draftSummary) +
-            '<div class="row-wrap" style="margin-top:8px;">' +
-              '<button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="partner-download-verdict">Скачать PDF вердикта</button>' +
-            '</div>' +
+            '<strong>Вердикт эксперта L2:</strong> ' + esc(rep.customerVerdictText || rep.draftSummary) +
+            '<div class="row-wrap" style="margin-top:8px;"><button type="button" class="wf-btn wf-btn-sm wf-btn-primary" data-act="partner-download-verdict">Скачать PDF вердикта</button></div>' +
           '</div>'
         );
       }
@@ -928,21 +1153,23 @@
       detailHtml = (
         '<div class="wf-box stack">' +
           '<div class="row-wrap" style="justify-content:space-between;">' +
-            '<div><h3 style="margin:0;">' + esc(rep.title) + '</h3><div style="font-size:12px; color:var(--ink-muted);">Наставник: ' + esc(rep.mentorL2) + '</div></div>' +
+            '<div><h3 style="margin:0;">' + esc(rep.title) + '</h3><div style="font-size:12px; color:var(--ink-muted);">Автор: ' + esc(rep.authorL1) + ' · Наставник: ' + esc(rep.mentorL2) + '</div></div>' +
             '<span class="wf-badge wf-badge-solid">' + esc(stateLabels[rep.lifecycleState]) + '</span>' +
           '</div>' +
           (verObj ? ('<div><strong>SHA-256 (' + esc(verObj.label) + '):</strong> <code>' + esc(state.showFullShaReport ? verObj.sha256 : verObj.sha256.slice(0, 16) + "...") + '</code> <button type="button" class="wf-btn wf-btn-sm" data-act="toggle-rep-sha">' + (state.showFullShaReport ? "Свернуть" : "Все 64 hex") + '</button></div>') : '') +
-          '<div><strong>Прикрепленные артефакты (автосборка из W1):</strong><ul>' +
-            rep.artifacts.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join("") +
-          '</ul></div>' +
+          '<div class="stack">' +
+            '<strong>Доказательная база документа (нажмите на позицию для просмотра или исключения):</strong>' +
+            artifactsHtml +
+          '</div>' +
           assessmentHtml +
           roleActionsHtml +
           '<div>' +
-            '<strong>История редакций отчета:</strong>' +
+            '<strong>История редакций документа:</strong>' +
             '<table class="wf-table" style="margin-top:6px;">' +
-              '<thead><tr><th>Ред.</th><th>Время</th><th>Статус</th><th>Комментарий</th></tr></thead>' +
-              '<tbody>' + revisionsHtml + '</tbody>' +
+              '<thead><tr><th>Ред.</th><th>Время</th><th>Статус</th><th>Просмотр</th></tr></thead>' +
+              '<tbody>' + revisionsTable + '</tbody>' +
             '</table>' +
+            revInspectorHtml +
           '</div>' +
         '</div>'
       );
@@ -951,10 +1178,10 @@
     return (
       '<div class="page-scroll">' +
         '<div class="page-header">' +
-          '<div><h2 style="margin:0;">Отчёты и паспорта (W3)</h2><span style="color:var(--ink-muted)">Раздельные жизненные циклы: черновик -> редакции отчета -> ревью L2 -> вердикт -> КиберПаспорт</span></div>' +
-          (role === "l2" ? '<button type="button" class="wf-btn wf-btn-sm" data-act="l2-export-summary">Выгрузить обезличенную сводку (без ПДн, T18/T13)</button>' : '') +
+          '<div><h2 style="margin:0;">Отчёты и паспорта (W3)</h2><span style="color:var(--ink-muted)">Редактируемый документ, проверка полноты доказательств и история редакций</span></div>' +
+          (role === "l2" ? '<button type="button" class="wf-btn wf-btn-sm" data-act="l2-export-summary">Выгрузить сводку (без ПДн)</button>' : '') +
         '</div>' +
-        '<div class="split-two">' +
+        '<div class="reports-layout">' +
           '<div class="stack">' + listHtml + '</div>' +
           detailHtml +
         '</div>' +
@@ -988,9 +1215,9 @@
                 '<h3 style="margin:0;">Гранулярные согласия 152-ФЗ</h3>' +
                 '<span class="wf-badge">Задел (витрина вне MVP)</span>' +
               '</div>' +
-              '<p style="margin:0; font-size:13px; color:var(--ink-muted);">Управление доступом по конкретным организациям (T10). Отзыв доступа не влияет на зачет в вузе.</p>' +
+              '<p style="margin:0; font-size:13px; color:var(--ink-muted);">Управление доступом по конкретным организациям (T10).</p>' +
               '<table class="wf-table">' +
-                '<thead><tr><th>Работодатель</th><th>Статус</th><th>Переключить</th></tr></thead>' +
+                '<thead><tr><th>Работодатель</th><th>Статус</th><th>Действие</th></tr></thead>' +
                 '<tbody>' +
                   state.consents152.map(function (c) {
                     return (
@@ -1006,7 +1233,7 @@
             '</div>' +
           '</div>'
         ) : (
-          '<div class="wf-box"><p>Персональные настройки среды (уведомления смены, горячие клавиши, параметры ввода). Внешний переключатель тем и визуальных стилей перенесен в Этап III.</p></div>'
+          '<div class="wf-box"><p>Персональные настройки среды и смены.</p></div>'
         )) +
       '</div>'
     );
@@ -1018,9 +1245,9 @@
 
     var stateTabs = (
       '<div class="wf-box-dashed row-wrap" style="justify-content:space-between;">' +
-        '<span><strong>Состояния кабинета W5 (проверка прототипа):</strong></span>' +
+        '<span><strong>Состояния кабинета W5 (проверка):</strong></span>' +
         '<div class="row-wrap">' +
-          '<button type="button" class="wf-btn wf-btn-sm ' + (state.ouViewState === "incident" ? "wf-btn-primary" : "") + '" data-act="set-ou-state" data-st="incident">Активный инцидент (И-1042)</button>' +
+          '<button type="button" class="wf-btn wf-btn-sm ' + (state.ouViewState === "incident" ? "wf-btn-primary" : "") + '" data-act="set-ou-state" data-st="incident">Обращения ОУ (' + ou.appeals.length + ')</button>' +
           '<button type="button" class="wf-btn wf-btn-sm ' + (state.ouViewState === "healthy" ? "wf-btn-primary" : "") + '" data-act="set-ou-state" data-st="healthy">Система стабильна</button>' +
           '<button type="button" class="wf-btn wf-btn-sm ' + (state.ouViewState === "unavailable" ? "wf-btn-primary" : "") + '" data-act="set-ou-state" data-st="unavailable">Мониторинг недоступен (T14)</button>' +
         '</div>' +
@@ -1031,40 +1258,68 @@
     if (state.ouViewState === "healthy") {
       bodyHtml = (
         '<div class="wf-box">' +
+          '<div class="wf-badge" style="margin-bottom:8px;">Состояние мониторинга: Активен</div>' +
           '<h2 style="margin:0 0 6px;">Система работает стабильно</h2>' +
-          '<p style="margin:0;">Активных угроз и сбоев в ' + esc(ou.orgName) + ' не выявлено. Действий от администратора не требуется.</p>' +
+          '<p style="margin:0;">Активных инцидентов в ' + esc(ou.orgName) + ' нет. Действий от администратора не требуется.</p>' +
         '</div>'
       );
     } else if (state.ouViewState === "unavailable") {
       bodyHtml = (
         '<div class="wf-box-dashed stack">' +
+          '<div class="wf-badge wf-badge-solid">Состояние мониторинга: Нет связи</div>' +
           '<h2 style="margin:0;">Мониторинг временно недоступен (T14)</h2>' +
-          '<p style="margin:0;">Связь с приемником центра мониторинга прервана. Локальный коллектор школы продолжает сбор: в буфере сохранено <strong>' + ou.bufferCountOffline + ' событий</strong>, данные не потеряны и передадутся автоматически после восстановления связи.</p>' +
-          '<div class="row-wrap"><button type="button" class="wf-btn wf-btn-primary" data-act="ou-retry-sync">Обновить статус соединения</button></div>' +
+          '<p style="margin:0;">Связь с приемником центра прервана. Локальный узел школы продолжает буферизацию: сохранено <strong>' + ou.bufferCountOffline + ' событий</strong>, данные отправятся автоматически после восстановления канала.</p>' +
+          '<div><button type="button" class="wf-btn wf-btn-primary" data-act="ou-retry-sync">Обновить статус</button></div>' +
         '</div>'
       );
     } else {
+      var activeAppealsCount = ou.appeals.filter(function (a) { return a.status !== "resolved"; }).length;
+      var selAppeal = ou.appeals.find(function (a) { return a.id === ou.selectedAppealId; }) || ou.appeals[0];
+      var appealsList = ou.appeals.map(function (a) {
+        var active = a.id === selAppeal.id;
+        var stText = a.status === "resolved" ? "Проверено (закрыто)" : (a.lastReplyId ? "Ожидает перепроверки центра" : "Требует действия");
+        return (
+          '<button type="button" class="tree-chat-btn ' + (active ? "active" : "") + '" style="border:1px solid var(--line); padding:8px; flex-direction:column; align-items:flex-start;" data-act="select-ou-appeal" data-aid="' + a.id + '">' +
+            '<div><strong>' + esc(a.id) + '</strong> · <span class="wf-badge">' + esc(stText) + '</span></div>' +
+            '<div style="font-size:13px;">' + esc(a.headline) + '</div>' +
+          '</button>'
+        );
+      }).join("");
+
       bodyHtml = (
+        '<div class="wf-box-muted row-wrap" style="justify-content:space-between;">' +
+          '<span><strong>Состояние мониторинга:</strong> ' + esc(ou.monitoringNote) + '</span>' +
+          '<span class="wf-badge">Открытых обращений: ' + activeAppealsCount + '</span>' +
+        '</div>' +
+        '<div class="stack">' +
+          '<strong>Обращения организации (несколько одновременных ситуаций выводятся отдельными карточками):</strong>' +
+          appealsList +
+        '</div>' +
         '<div class="wf-box stack">' +
           '<div class="row-wrap" style="justify-content:space-between;">' +
-            '<h2 style="margin:0;">Требуется внимание: ' + esc(ou.issueHeadline) + '</h2>' +
-            '<span class="wf-badge">' + esc(ou.incidentId) + '</span>' +
+            '<h2 style="margin:0;">' + esc(selAppeal.id + " · " + selAppeal.headline) + '</h2>' +
+            '<span class="wf-badge wf-badge-solid">' + (selAppeal.status === "resolved" ? "Закрыто" : "В работе") + '</span>' +
           '</div>' +
-          '<p style="margin:0;">' + esc(ou.issueExplain) + '</p>' +
+          '<p style="margin:0;">' + esc(selAppeal.explain) + '</p>' +
           '<div>' +
-            '<strong>Что нужно сделать у себя (3 шага):</strong>' +
+            '<strong>Инструкция по устранению:</strong>' +
             '<ol style="margin:6px 0 0 18px; padding:0;">' +
-              ou.steps.map(function (st) { return '<li style="margin-bottom:4px;">' + esc(st) + '</li>'; }).join("") +
+              selAppeal.steps.map(function (st) { return '<li style="margin-bottom:4px;">' + esc(st) + '</li>'; }).join("") +
             '</ol>' +
           '</div>' +
-          '<div><strong>Текущий статус:</strong> ' + esc(ou.verificationStatus) + (ou.lastReplyId ? (' · <code>' + esc(ou.lastReplyId) + '</code>') : '') + '</div>' +
-          '<div>' +
-            '<label for="inpOuComment" style="display:block; margin-bottom:4px;">Короткий комментарий (необязательно):</label>' +
-            '<input type="text" id="inpOuComment" class="wf-input" placeholder="Например: сертификат обновлен и nginx перезагружен" value="' + esc(ou.commentDraft) + '" />' +
+          '<div class="wf-box-muted">' +
+            '<strong>Подтверждение и результат повторной проверки:</strong> ' + esc(selAppeal.recheckResult) +
+            (selAppeal.lastReplyId ? (' · ID ответа: <code>' + esc(selAppeal.lastReplyId) + '</code>') : '') +
           '</div>' +
-          '<div class="row-wrap">' +
-            '<button type="button" class="wf-btn wf-btn-primary" data-act="ou-confirm-fixed">Исправлено - проверить сейчас</button>' +
-          '</div>' +
+          (selAppeal.status !== "resolved" ? (
+            '<div class="stack">' +
+              '<label for="inpOuComment">Комментарий (необязательно):</label>' +
+              '<input type="text" id="inpOuComment" class="wf-input" placeholder="Что выполнено..." value="' + esc(selAppeal.commentDraft) + '" />' +
+              '<div class="row-wrap">' +
+                '<button type="button" class="wf-btn wf-btn-primary" data-act="ou-confirm-fixed" data-aid="' + selAppeal.id + '">Исправлено - проверить сейчас</button>' +
+              '</div>' +
+            '</div>'
+          ) : '') +
         '</div>'
       );
     }
@@ -1140,12 +1395,13 @@
           id: "m-op-" + Date.now(),
           author: "КиберЩит (Агент)",
           time: "Только что",
-          text: "Фоновая проверка сборки " + target.pinnedVersion + " успешно завершена. Новые артефакты закреплены за этой версией."
+          text: "Проверка сборки " + target.pinnedVersion + " завершена. Итоги закреплены за версией.",
+          inlineArtifact: "Выполнено 3 шага проверки (" + target.pinnedVersion + "); новых блокирующих ошибок не добавлено."
         });
         showToast("Фоновая проверка в чате «" + target.title + "» завершена.");
       }
       renderMain();
-    }, 1100);
+    }, 1000);
   }
 
   function renderSearchModal() {
@@ -1167,17 +1423,40 @@
     out.innerHTML = items.length ? items.map(function (it) {
       var attr = it.act === "open-project" ? 'data-proj="' + it.id + '"' : 'data-chat="' + it.id + '"';
       return '<button type="button" class="wf-btn" style="text-align:left;" data-search-act="' + it.act + '" ' + attr + '>[' + esc(it.kind) + '] ' + esc(it.label) + '</button>';
-    }).join("") : '<p style="color:var(--ink-muted)">Ничего не найдено в рамках прав текущей роли.</p>';
+    }).join("") : '<p style="color:var(--ink-muted)">Ничего не найдено в рамках прав роли.</p>';
   }
 
-  // Делегирование событий
+  // Перетаскивание ширины технической области
+  document.addEventListener("mousedown", function (e) {
+    if (e.target && e.target.id === "w1Resizer") {
+      resizing = true;
+      e.preventDefault();
+    }
+  });
+  document.addEventListener("mousemove", function (e) {
+    if (!resizing) return;
+    var ws = document.querySelector(".w1-workspace");
+    if (!ws) return;
+    var rect = ws.getBoundingClientRect();
+    var rightWidth = rect.right - e.clientX;
+    var pct = Math.round((rightWidth / rect.width) * 100);
+    if (pct < 26) pct = 26;
+    if (pct > 78) pct = 78;
+    state.techWidthPct = pct;
+    var pane = document.querySelector(".w1-tech-pane");
+    if (pane && !state.techFullscreen) pane.style.width = pct + "%";
+  });
+  document.addEventListener("mouseup", function () {
+    resizing = false;
+  });
+
+  // Делегирование кликов
   document.addEventListener("click", function (e) {
     var roleBtn = e.target.closest("[data-role]");
     if (roleBtn) {
       state.role = roleBtn.getAttribute("data-role");
-      if (state.role === "l2" && state.activeView === "w1_chat" && state.activeChatId === "chat-exam-1049") {
-        state.activeChatId = "chat-portal-auth";
-      }
+      state.attachMenuOpen = false;
+      state.connDrawerOpen = false;
       renderMain();
       return;
     }
@@ -1222,36 +1501,47 @@
       state.activeChatId = el.getAttribute("data-chat");
       state.activeView = "w1_chat";
       state.connDrawerOpen = false;
+      state.attachMenuOpen = false;
+      state.techFullscreen = false;
+      var opened = getChat(state.activeChatId);
+      if (opened) state.techWidthPct = defaultWidthForTech(opened);
     } else if (act === "new-chat") {
-      if (state.role === "partner") {
-        var newIdP = "chat-new-" + Date.now();
-        state.chats.push({
-          id: newIdP, projectId: "proj-portal", pinnedVersion: getProject("proj-portal").selectedVersionId,
-          taskId: null, title: "Проверка сборки", blindNoAi: false, draftText: "", techMode: "collapsed",
-          selectedFindingId: null, logsTab: "raw", logsQuery: "", logsSource: "all", logsPeriod: "today_09", agentOp: null,
-          messages: [{ id: "m-new", author: "Система", time: "Сейчас", text: "Создан новый чат в контексте Портала колледжа." }]
-        });
-        state.activeChatId = newIdP;
-      } else {
-        var newId = "chat-free-" + Date.now();
-        state.chats.push({
-          id: newId, projectId: null, pinnedVersion: "Вне проекта", taskId: null,
-          title: "Новый свободный чат", blindNoAi: false, draftText: "", techMode: "collapsed",
-          selectedFindingId: null, logsTab: "raw", logsQuery: "", logsSource: "all", logsPeriod: "today_09", agentOp: null,
-          messages: [{ id: "m-new", author: "КиберЩит (Агент)", time: "Сейчас", text: "Опишите задачу или прикрепите артефакты. Контрольные зачеты без ИИ сюда не прикрепляются." }]
-        });
-        state.activeChatId = newId;
-      }
+      var newId = "chat-free-" + Date.now();
+      var defaultProjForPartner = state.role === "partner" ? "proj-portal" : null;
+      state.chats.push({
+        id: newId,
+        projectId: defaultProjForPartner,
+        boundContextId: defaultProjForPartner,
+        pinnedVersion: defaultProjForPartner ? getProject(defaultProjForPartner).selectedVersionId : "Без проекта",
+        taskId: null,
+        reportId: null,
+        title: defaultProjForPartner ? "Проверка сборки" : "Новый чат",
+        blindNoAi: false,
+        draftText: "",
+        analysisMode: "fast",
+        attachments: [],
+        techMode: "collapsed",
+        selectedFindingId: null,
+        logsTab: "raw",
+        logsQuery: "",
+        logsSource: "all",
+        agentOp: null,
+        messages: [] // Состояние 1: пустой новый чат с центральным композером!
+      });
+      state.activeChatId = newId;
       state.activeView = "w1_chat";
+      state.attachMenuOpen = false;
+      state.techFullscreen = false;
     } else if (act === "new-chat-in-proj") {
       var prj = getProject(el.getAttribute("data-proj"));
       var verObj = prj.versions.find(function (v) { return v.id === prj.selectedVersionId; });
       var cid = "chat-pr-" + Date.now();
       state.chats.push({
-        id: cid, projectId: prj.id, pinnedVersion: verObj.label, taskId: null,
-        title: "Сессия " + verObj.label, blindNoAi: false, draftText: "", techMode: "collapsed",
-        selectedFindingId: null, logsTab: "raw", logsQuery: "", logsSource: "all", logsPeriod: "today_09", agentOp: null,
-        messages: [{ id: "m-p", author: "Система", time: "Сейчас", text: "Чат жестко привязан к версии " + verObj.label + " (SHA-256: " + verObj.sha256.slice(0, 12) + "...)." }]
+        id: cid, projectId: prj.id, boundContextId: prj.id, pinnedVersion: verObj.label,
+        taskId: null, reportId: null, title: "Сессия " + verObj.label, blindNoAi: false, draftText: "",
+        analysisMode: "deep", attachments: [], techMode: "collapsed", selectedFindingId: null,
+        logsTab: "raw", logsQuery: "", logsSource: "all", agentOp: null,
+        messages: []
       });
       state.expandedProjects[prj.id] = true;
       state.activeChatId = cid;
@@ -1259,7 +1549,7 @@
     } else if (act === "switch-proj-ver") {
       var targetProj = getProject(el.getAttribute("data-proj"));
       targetProj.selectedVersionId = el.getAttribute("data-ver");
-      showToast("Выбрана версия " + targetProj.selectedVersionId + ". Старые чаты сохранили исходную привязку.");
+      showToast("Выбрана версия " + targetProj.selectedVersionId + ". Прежние чаты сохранили исходную привязку.");
     } else if (act === "toggle-proj-sha") {
       state.showFullShaProject = !state.showFullShaProject;
     } else if (act === "toggle-rep-sha") {
@@ -1272,10 +1562,10 @@
       upProj.versions.unshift({
         id: nextVer, label: nextVer, sha256: fakeSha, autoRunId: "ПР-09" + nextNum,
         openDefects: 0, manualRetestDone: false, passportId: null,
-        statusText: "Загружена заказчиком (требует проверки и ре-теста)"
+        statusText: "Загружена заказчиком (ожидает проверки)"
       });
       upProj.selectedVersionId = nextVer;
-      showToast("Загружена новая сборка " + nextVer + " с новым SHA-256.");
+      showToast("Загружена новая сборка " + nextVer + ".");
     } else if (act === "nav-w2") {
       state.activeView = "w2_tasks";
     } else if (act === "nav-w3") {
@@ -1289,52 +1579,84 @@
       cp.targetUrl = document.getElementById("inpTargetUrl").value;
       cp.runtimeType = document.getElementById("selRuntimeType").value;
       state.connDrawerOpen = false;
-      showToast("Настройки модуля обновлены, допуск перепроверен.");
+      showToast("Настройки модуля обновлены.");
     } else if (act === "toggle-stand-err") {
       var ep = getProject(el.getAttribute("data-proj"));
       ep.standStatus = ep.standStatus === "connected" ? "error" : "connected";
     } else if (act === "set-tech-mode") {
-      var chat = getChat(state.activeChatId);
-      chat.techMode = el.getAttribute("data-mode");
+      var cMode = getChat(state.activeChatId);
+      cMode.techMode = el.getAttribute("data-mode");
+      state.techFullscreen = false;
+      if (cMode.techMode !== "collapsed") state.techWidthPct = defaultWidthForTech(cMode);
+    } else if (act === "set-tech-size") {
+      state.techFullscreen = false;
+      state.techWidthPct = Number(el.getAttribute("data-pct"));
+    } else if (act === "toggle-tech-fullscreen") {
+      state.techFullscreen = !state.techFullscreen;
     } else if (act === "inspect-finding") {
       var cFin = getChat(state.activeChatId);
       cFin.selectedFindingId = el.getAttribute("data-fid");
       cFin.techMode = "finding";
+      state.techFullscreen = false;
+      state.techWidthPct = defaultWidthForTech(cFin);
     } else if (act === "set-logs-tab") {
       var cLog = getChat(state.activeChatId);
       cLog.logsTab = el.getAttribute("data-tab");
+    } else if (act === "bind-free-chat-ctx") {
+      var cBind = getChat(state.activeChatId);
+      cBind.boundContextId = el.getAttribute("data-proj");
+      var pBind = getProject(cBind.boundContextId);
+      showToast("Подключен разрешенный контекст: " + pBind.title);
+    } else if (act === "toggle-attach-menu") {
+      state.attachMenuOpen = !state.attachMenuOpen;
+    } else if (act === "add-attachment") {
+      var cAtt = getChat(state.activeChatId);
+      var fn = el.getAttribute("data-file");
+      if (cAtt.attachments.indexOf(fn) === -1) cAtt.attachments.push(fn);
+      state.attachMenuOpen = false;
+    } else if (act === "remove-attachment") {
+      var cRem = getChat(state.activeChatId);
+      cRem.attachments.splice(Number(el.getAttribute("data-idx")), 1);
+    } else if (act === "toggle-voice") {
+      state.voiceListening = !state.voiceListening;
+      if (!state.voiceListening) {
+        var cV = getChat(state.activeChatId);
+        cV.draftText = (cV.draftText ? cV.draftText + " " : "") + "Проверь контроль прав на маршруте расписания";
+      }
     } else if (act === "export-logs") {
-      showToast("Выгружен обезличенный срез событий (без ПДн ОУ).");
+      showToast("Выгружен обезличенный срез событий.");
     } else if (act === "send-chat-prompt") {
       var cSend = getChat(state.activeChatId);
-      var txt = (document.getElementById("inpChatPrompt").value || "").trim();
+      var promptEl = document.getElementById("inpChatPrompt");
+      var txt = (promptEl ? promptEl.value : cSend.draftText || "").trim();
       if (!txt) return;
       cSend.draftText = "";
+      state.attachMenuOpen = false;
       cSend.messages.push({ id: "mu-" + Date.now(), author: "Вы", time: "Сейчас", text: txt });
+
       if (state.aiUnavailable) {
         cSend.agentOp = {
           stage: "error", permissionLevel: "Анализ", stepIndex: 0, doneCount: 0,
-          steps: ["Запрос к модели отклонен (локальный ИИ недоступен, данные ОУ сохранены локально)"]
+          steps: ["Запрос к модели отклонен (локальный ИИ недоступен, данные ОУ сохранены)"]
+        };
+      } else if (cSend.analysisMode === "deep" || cSend.analysisMode === "stand") {
+        cSend.agentOp = {
+          stage: "approval",
+          permissionLevel: cSend.analysisMode === "stand" ? "Проверка на стенде" : "Анализ + проверка",
+          stepIndex: 0, doneCount: 0,
+          steps: [
+            "Проверка действительности допуска (M3)",
+            "Анализ и изолированная проба маршрутов (" + cSend.pinnedVersion + ")",
+            "Подготовка диффа исправления (без автоприменения)"
+          ]
         };
       } else {
         cSend.messages.push({
           id: "ma-" + Date.now(), author: "КиберЩит (Агент)", time: "Сейчас",
-          text: "Ответ сформирован строго по сборке " + cSend.pinnedVersion + ". Для запуска активной пробы на стенде используйте согласование операции."
+          text: "Быстрый анализ выполнен в контексте «" + cSend.pinnedVersion + "».",
+          inlineArtifact: "Проверено по текущему контексту; для глубокого прогона переключите режим в поле ввода."
         });
       }
-    } else if (act === "start-agent-op") {
-      var cOp = getChat(state.activeChatId);
-      cOp.agentOp = {
-        stage: "approval",
-        permissionLevel: "Проверка на стенде",
-        stepIndex: 0,
-        doneCount: 0,
-        steps: [
-          "Проверка действительности допуска (M3 admission)",
-          "Изолированная HTTP-проба контрольных маршрутов",
-          "Сверка ответа и подготовка диффа (без автоприменения)"
-        ]
-      };
     } else if (act === "op-approve") {
       startBackgroundOp(state.activeChatId);
       return;
@@ -1342,12 +1664,10 @@
       var cCan = getChat(state.activeChatId);
       if (bgTimers[cCan.id]) clearInterval(bgTimers[cCan.id]);
       if (cCan.agentOp) cCan.agentOp.stage = "cancelled";
-      showToast("Операция отменена пользователем.");
+      showToast("Выполнение операции остановлено.");
     } else if (act === "op-retry") {
       startBackgroundOp(state.activeChatId);
       return;
-    } else if (act === "test-cross-chat-isolation") {
-      showToast("403 AI_ISOLATED_EXAM (T06): контрольный инцидент И-1049 заблокирован сервером для переноса в чаты с ИИ.");
     } else if (act === "run-stand-probe") {
       showToast("HTTP-проба выполнена в изолированном стенде.");
     } else if (act === "mark-manual-retest") {
@@ -1355,12 +1675,23 @@
       var v13 = pRet.versions.find(function (v) { return v.id === "v1.3"; });
       v13.manualRetestDone = true;
       v13.statusText = "Ре-тест L1 пройден (дефектов 0, готов к паспорту)";
-      showToast("Ручной ре-тест v1.3 подтвержден! Теперь L2 может выпустить КиберПаспорт КП-031.");
+      showToast("Ручной ре-тест v1.3 подтвержден! Выпуск КиберПаспорта КП-031 разблокирован.");
     } else if (act === "add-finding-to-report" || act === "add-log-to-report") {
-      var repDraft = state.reports.find(function (r) { return r.id === "rep-portal-v12"; });
-      repDraft.artifacts.push("Артефакт из W1 (" + new Date().toLocaleTimeString().slice(0, 5) + ")");
-      showToast("Артефакт привязан к черновику отчета в W3.");
+      var chatNow = getChat(state.activeChatId);
+      if (!chatNow || !chatNow.reportId) return;
+      var repTarget = getReport(chatNow.reportId);
+      repTarget.artifacts.push({
+        id: "art-" + Date.now(),
+        kind: act === "add-finding-to-report" ? "finding" : "log",
+        severity: act === "add-finding-to-report" ? "Крит" : "Факт",
+        title: "Добавлено из W1 (" + new Date().toLocaleTimeString().slice(0, 5) + ")",
+        content: "Синхронизированный артефакт из сессии " + chatNow.title + " (" + chatNow.pinnedVersion + ").",
+        excluded: false
+      });
+      showToast("Артефакт привязан к документу в разделе Отчёты.");
     } else if (act === "open-draft-report") {
+      var chatR = getChat(state.activeChatId);
+      if (chatR && chatR.reportId) state.selectedReportId = chatR.reportId;
       state.activeView = "w3_reports";
     } else if (act === "submit-blind-exam") {
       var cEx = getChat("chat-exam-1049");
@@ -1370,12 +1701,12 @@
       if (cEx.examNotesCause) exRep.draftSummary = cEx.examNotesCause + " | " + cEx.examNotesPlan;
       state.selectedReportId = "rep-exam-1049";
       state.activeView = "w3_reports";
-      showToast("Выводы сохранены без использования ИИ и переданы в отчет наставнику.");
+      showToast("Выводы сохранены без использования ИИ.");
     } else if (act === "set-w2-tab") {
       state.w2Tab[state.role] = el.getAttribute("data-tab");
     } else if (act === "l1-take-task") {
       if (getL1SlotCount() >= 2) {
-        showToast("Отказ (T16): занято 2 из 2 слотов. Снимите бронь или сдайте одну задачу.");
+        showToast("Отказ (T16): занято 2 из 2 слотов. Снимите бронь или сдайте задачу.");
         return;
       }
       var tTake = getTask(el.getAttribute("data-task"));
@@ -1396,45 +1727,72 @@
       tHo.assignmentHistory.push({ member: "C-031 (Смена 2)", started: "14:00:00", ended: null });
       tHo.statusForL1 = "submitted";
       tHo.assigneeL1 = "C-031";
-      showToast("Передача смены в 14:00:00 зафиксирована (T04): старые вкладки смены 1 заблокированы для записи.");
-    } else if (act === "partner-request-audit" || act === "partner-submit-order" || act === "partner-create-order") {
+      showToast("Передача смены в 14:00:00 зафиксирована (T04).");
+    } else if (act === "partner-submit-order") {
       state.activeView = "w2_tasks";
-      showToast("Запрос на аудит зарегистрирован в очереди смены W2.");
+      showToast("Запрос на аудит зарегистрирован в W2.");
     } else if (act === "select-report") {
       state.selectedReportId = el.getAttribute("data-rep");
+      var rS = getReport(state.selectedReportId);
+      if (rS && rS.revisions.length) state.selectedRevisionNum = rS.revisions[rS.revisions.length - 1].rev;
+    } else if (act === "toggle-artifact-detail") {
+      var aId = el.getAttribute("data-aid");
+      state.expandedArtifactIds[aId] = !state.expandedArtifactIds[aId];
+    } else if (act === "toggle-artifact-exclude") {
+      var rExArt = getReport(el.getAttribute("data-rep"));
+      var artObj = rExArt.artifacts.find(function (a) { return a.id === el.getAttribute("data-aid"); });
+      artObj.excluded = !artObj.excluded;
+    } else if (act === "select-revision") {
+      state.selectedRevisionNum = Number(el.getAttribute("data-rev"));
     } else if (act === "l1-submit-report") {
       var rSub = getReport(el.getAttribute("data-rep"));
       var sumEl = document.getElementById("txtDraftSummary");
       if (sumEl) rSub.draftSummary = sumEl.value;
+      // Проверка полноты доказательной базы перед отправкой!
+      var activeFindings = rSub.artifacts.filter(function (a) { return a.kind === "finding" && !a.excluded; });
+      if (rSub.draftSummary.indexOf("2") !== -1 && activeFindings.length < 2) {
+        showToast("Проверка полноты: в тексте указаны 2 уязвимости, но приложено только " + activeFindings.length + " доказательство. Восстановите материал или уточните текст.");
+        return;
+      }
+      if (rSub.artifacts.filter(function (a) { return !a.excluded; }).length === 0) {
+        showToast("Нельзя отправить отчет без единого прикрепленного доказательства.");
+        return;
+      }
       rSub.lifecycleState = "submitted";
       rSub.revisions.push({
         rev: rSub.revisions.length + 1,
         time: "Сейчас",
         status: "Отправлено наставнику L2",
-        note: "Отправлено автоматически привязанному эксперту Морозову Д.А.",
-        summarySnapshot: rSub.draftSummary
+        note: "Отправлено с полной доказательной базой (" + activeFindings.length + " находок).",
+        summarySnapshot: rSub.draftSummary,
+        attachedTitles: rSub.artifacts.filter(function (a) { return !a.excluded; }).map(function (a) { return a.title; })
       });
+      state.selectedRevisionNum = rSub.revisions[rSub.revisions.length - 1].rev;
       var linkedT = getTask(rSub.taskId);
       if (linkedT) linkedT.statusForL1 = "submitted";
-      showToast("Редакция #" + rSub.revisions.length + " отправлена наставнику.");
+      showToast("Редакция #" + rSub.revisions.length + " прошла проверку полноты и отправлена наставнику.");
     } else if (act === "l2-return-report") {
       var rRet = getReport(el.getAttribute("data-rep"));
+      var remInput = document.getElementById("txtMentorRemark");
+      var remarkText = remInput && remInput.value.trim() ? remInput.value.trim() : "Уточните воспроизведение исправления на стенде.";
       rRet.lifecycleState = "returned";
       rRet.revisions.push({
         rev: rRet.revisions.length + 1,
         time: "Сейчас",
         status: "Возвращено с замечаниями L2",
-        note: "Уточните воспроизведение исправления на стенде.",
-        summarySnapshot: rRet.draftSummary
+        note: remarkText,
+        summarySnapshot: rRet.draftSummary,
+        attachedTitles: rRet.artifacts.filter(function (a) { return !a.excluded; }).map(function (a) { return a.title; })
       });
+      state.selectedRevisionNum = rRet.revisions[rRet.revisions.length - 1].rev;
       var lt = getTask(rRet.taskId);
       if (lt) lt.statusForL1 = "my";
-      showToast("Отчет возвращен стажеру с сохранением прошлой редакции в истории.");
+      showToast("Отчет возвращен с замечанием наставника.");
     } else if (act === "l2-send-verdict") {
       var rVerd = getReport(el.getAttribute("data-rep"));
       rVerd.lifecycleState = "verdict_sent";
-      rVerd.customerVerdictText = "Проверено экспертом L2: дефекты подтверждены, ожидается исправленная сборка v1.3.";
-      showToast("Официальный вердикт отправлен заказчику в W3.");
+      rVerd.customerVerdictText = "Проверено экспертом L2: подтверждены " + rVerd.artifacts.filter(function (a) { return !a.excluded; }).length + " артефакта; ожидается сборка v1.3.";
+      showToast("Официальный вердикт отправлен заказчику.");
     } else if (act === "l2-issue-passport") {
       var pPas = getProject(el.getAttribute("data-proj"));
       var vPas = pPas.versions.find(function (v) { return v.id === "v1.3"; });
@@ -1442,13 +1800,13 @@
       vPas.statusText = "Выпущен КиберПаспорт КП-031";
       var rPas = getReport("rep-portal-v12");
       rPas.lifecycleState = "passport_issued";
-      showToast("Выпущен КиберПаспорт КП-031 для проверенной сборки v1.3 (T08/T15).");
+      showToast("Выпущен КиберПаспорт КП-031 для сборки v1.3 (T08/T15).");
     } else if (act === "toggle-l2-blind-mode") {
       state.l2BlindReviewerMode = !state.l2BlindReviewerMode;
     } else if (act === "l22-submit-score") {
       var sc = Number(document.getElementById("inpL22Score").value);
       if (isNaN(sc) || sc < 0 || sc > 6) {
-        showToast("Ошибка рубрики: допустима оценка строго от 0 до 6.");
+        showToast("Допустима оценка строго от 0 до 6.");
         return;
       }
       var rEx = getReport(el.getAttribute("data-rep"));
@@ -1458,8 +1816,8 @@
     } else if (act === "export-scos") {
       var rSc = getReport(el.getAttribute("data-rep"));
       if (!rSc.assessment.scosExportedAt) {
-        rSc.assessment.scosExportedAt = "16.12 15:10 (без логов ОУ)";
-        showToast("Зачет 5/6 идемпотентно передан в ГИС СЦОС (T19).");
+        rSc.assessment.scosExportedAt = "16.12 15:20 (без логов ОУ)";
+        showToast("Зачет 5/6 передан в ГИС СЦОС (T19).");
       } else {
         showToast("Повторная отправка не дублирует запись СЦОС.");
       }
@@ -1467,43 +1825,67 @@
       var rNk = getReport(el.getAttribute("data-rep"));
       if (!rNk.nkckiReceipt) {
         rNk.nkckiReceipt = "NKCKI-2026-187FZ-041";
-        showToast("Карточка инцидента КИИ зафиксирована в НКЦКИ (187-ФЗ).");
+        showToast("Карточка КИИ зафиксирована в НКЦКИ (187-ФЗ).");
       } else {
-        showToast("Квитанция НКЦКИ уже получена ранее (идемпотентность T17).");
+        showToast("Квитанция уже получена (идемпотентность T17).");
       }
     } else if (act === "l2-export-summary") {
-      showToast("Выгружена обезличенная сводка без ПДн и сырых журналов ОУ для руководства/методиста.");
+      showToast("Выгружена обезличенная сводка без ПДн.");
     } else if (act === "open-stop-logs") {
       state.activeChatId = "chat-ou-1042";
-      getChat("chat-ou-1042").techMode = "logs";
-      getChat("chat-ou-1042").logsTab = "raw";
+      var cStop = getChat("chat-ou-1042");
+      cStop.techMode = "logs";
+      cStop.logsTab = "raw";
+      state.techWidthPct = 66;
       state.activeView = "w1_chat";
+    } else if (act === "l2-verify-missed-log") {
+      var noteEl = document.getElementById("inpStopReviewNote");
+      var noteVal = noteEl ? noteEl.value.trim() : "";
+      if (!noteVal) {
+        showToast("Введите краткий комментарий пересмотра события log-2.");
+        return;
+      }
+      state.stopRuleReview.reviewedByL2 = true;
+      state.stopRuleReview.note = noteVal;
+      showToast("Фактическая проверка события log-2 зафиксирована. Теперь можно снять СТОП-кран.");
     } else if (act === "l2-resolve-stop") {
-      state.stopRuleActive = false;
-      showToast("Пересмотр пропуска подтвержден независимым L2; СТОП-кран снят с сохранением журнала.");
+      if (!state.stopRuleReview.reviewedByL2) {
+        showToast("Нельзя снять СТОП-кран формальным нажатием: сначала проверьте пропущенное событие log-2 в исходных логах (T03).");
+        state.activeChatId = "chat-ou-1042";
+        getChat("chat-ou-1042").techMode = "logs";
+        getChat("chat-ou-1042").logsTab = "raw";
+        state.techWidthPct = 66;
+        state.activeView = "w1_chat";
+      } else {
+        state.stopRuleActive = false;
+        showToast("Пересмотр подтвержден на основании проверки log-2; СТОП-кран снят.");
+      }
     } else if (act === "toggle-consent") {
       var cObj = state.consents152.find(function (c) { return c.id === el.getAttribute("data-cid"); });
       cObj.active = !cObj.active;
       cObj.history = (cObj.active ? "Выдано" : "Отозвано") + " 16.12.2026";
-      showToast("Согласие 152-ФЗ для «" + cObj.employer + "» обновлено.");
+      showToast("Согласие 152-ФЗ обновлено.");
     } else if (act === "set-ou-state") {
       state.ouViewState = el.getAttribute("data-st");
+    } else if (act === "select-ou-appeal") {
+      state.ouCabinet.selectedAppealId = el.getAttribute("data-aid");
     } else if (act === "ou-confirm-fixed") {
-      var ou = state.ouCabinet;
-      var comment = (document.getElementById("inpOuComment").value || "").trim();
-      ou.commentDraft = comment;
-      if (!ou.lastReplyId) {
-        ou.lastReplyId = "msg-89f2a";
-        ou.lastReplyTime = "Сейчас";
-        ou.verificationStatus = "Подтверждение получено, центр выполняет перепроверку (повторный клик не создаст дубль)";
-        showToast("Ответ ОУ передан центру мониторинга.");
+      var appealId = el.getAttribute("data-aid");
+      var ap = state.ouCabinet.appeals.find(function (a) { return a.id === appealId; });
+      if (!ap) return;
+      var cmt = document.getElementById("inpOuComment");
+      if (cmt) ap.commentDraft = cmt.value.trim();
+      if (!ap.lastReplyId) {
+        ap.lastReplyId = "msg-" + appealId.toLowerCase();
+        ap.recheckResult = "Подтверждение получено, центр выполняет повторную проверку доступности.";
+        showToast("Ответ по обращению " + appealId + " передан на перепроверку.");
       } else {
-        showToast("Защита от дубля (T02): исходное подтверждение msg-89f2a уже зафиксировано.");
+        showToast("Защита от дубля (T02): ответ " + ap.lastReplyId + " уже зарегистрирован.");
       }
     } else if (act === "ou-retry-sync") {
-      showToast("Выполнен опрос приемника M1: буфер (10 событий) ожидает восстановления шлюза.");
+      showToast("Опрос приемника M1: буфер (10 событий) ожидает канала.");
     } else if (act === "partner-download-verdict" || act === "partner-download-patch") {
-      showToast("Артефакт подготовлен для выгрузки.");
+      showToast("Артефакт подготовлен для скачивания.");
     }
 
     renderMain();
@@ -1516,6 +1898,8 @@
     } else if (e.target.id === "inpChatPrompt") {
       var c2 = getChat(state.activeChatId);
       if (c2) c2.draftText = e.target.value;
+    } else if (e.target.id === "inpStopReviewNote") {
+      state.stopRuleReview.note = e.target.value;
     } else if (e.target.id === "searchInput") {
       renderSearchModal();
     }
@@ -1525,12 +1909,21 @@
     if (e.target.id === "selLogSource") {
       var c = getChat(state.activeChatId);
       if (c) { c.logsSource = e.target.value; renderMain(); }
+    } else if (e.target.id === "selAnalysisMode") {
+      var cm = getChat(state.activeChatId);
+      if (cm) { cm.analysisMode = e.target.value; renderMain(); }
+    } else if (e.target.id === "selFreeChatContext") {
+      var cf = getChat(state.activeChatId);
+      if (cf) {
+        cf.boundContextId = e.target.value || null;
+        renderMain();
+      }
     }
   });
 
-  // Стендовые кнопки в верхней служебной панели
   document.getElementById("btnSimStopRule").addEventListener("click", function () {
     state.stopRuleActive = !state.stopRuleActive;
+    if (state.stopRuleActive) state.stopRuleReview.reviewedByL2 = false;
     renderMain();
   });
 
@@ -1546,17 +1939,21 @@
       t.assigneeL1 = null;
       t.ttlHoursLeft = 24;
       if (t.assignmentHistory.length) t.assignmentHistory[t.assignmentHistory.length - 1].ended = "Истекло 24ч";
-      showToast("Смоделировано истечение 24 ч брони (T16/T05): задача вернулась в Доступные, слот освобожден.");
+      showToast("Истекла бронь 24ч (T16): задача вернулась в Доступные.");
     } else {
-      showToast("Задача v1.2 сейчас не в бронях стажера.");
+      showToast("Задача v1.2 сейчас не в активных слотах стажера.");
     }
     renderMain();
+  });
+
+  document.getElementById("btnSimIsolationT06").addEventListener("click", function () {
+    showToast("403 AI_ISOLATED_EXAM (T06): сервер заблокировал прикрепление контрольного инцидента И-1049 к чату с ИИ.");
   });
 
   document.getElementById("btnResetProto").addEventListener("click", function () {
     Object.keys(bgTimers).forEach(function (k) { clearInterval(bgTimers[k]); });
     state = window.CYBERSHIELD_PROTO_DATA.createInitialState();
-    showToast("Прототип сброшен к исходному состоянию.");
+    showToast("Прототип сброшен.");
     renderMain();
   });
 

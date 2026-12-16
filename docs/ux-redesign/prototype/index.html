@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./wireframe.css" />
 </head>
 <body>
-  <!-- Служебная полоса UX-прототипа (вне целевого интерфейса экрана) -->
+  <!-- Служебная полоса UX-прототипа и стендовых тест-сценариев (вне пользовательского интерфейса) -->
   <div class="proto-harness" role="region" aria-label="Панель проверки прототипа Этапа II">
     <div class="proto-harness-left">
       <span class="proto-tag">[ЭТАП II · WIREFRAME]</span>
@@ -16,8 +16,8 @@
       <div class="proto-roles" id="roleSwitcher"></div>
     </div>
     <div class="proto-harness-right">
-      <span class="proto-label">Стендовые условия:</span>
-      <button type="button" class="wf-btn wf-btn-sm" id="btnSimStopRule" title="Включить/снять критический пропуск ИИ (T03/T24)">
+      <span class="proto-label">Стендовые проверки:</span>
+      <button type="button" class="wf-btn wf-btn-sm" id="btnSimStopRule" title="Включить критический пропуск ИИ (T03/T24)">
         СТОП ИИ: <span id="lblStopRule">ВКЛ</span>
       </button>
       <button type="button" class="wf-btn wf-btn-sm" id="btnSimAiDown" title="Смоделировать отказ локального ИИ (T23)">
@@ -25,6 +25,9 @@
       </button>
       <button type="button" class="wf-btn wf-btn-sm" id="btnSimExpire24h" title="Смоделировать истечение 24ч брони (T16/T05)">
         Истечение 24ч
+      </button>
+      <button type="button" class="wf-btn wf-btn-sm" id="btnSimIsolationT06" title="Проверить серверный запрет переноса И-1049 в чат с ИИ (T06)">
+        Тест изоляции T06
       </button>
       <button type="button" class="wf-btn wf-btn-sm" id="btnResetProto" title="Сбросить прототип в исходное состояние">
         Сброс

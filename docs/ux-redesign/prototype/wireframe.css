@@ -182,8 +182,8 @@ select:focus-visible,
 
 /* Левая панель навигации */
 .sidebar {
-  width: 270px;
-  min-width: 270px;
+  width: 264px;
+  min-width: 264px;
   border-right: 1px solid var(--line-strong);
   background: var(--bg-muted);
   display: flex;
@@ -376,6 +376,7 @@ select:focus-visible,
   background: var(--ink);
   color: var(--bg);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -387,14 +388,14 @@ select:focus-visible,
   color: var(--ink);
 }
 
-/* Верхняя полоса W1 */
+/* Упрощенная верхняя полоса W1 */
 .w1-topbar {
-  border-bottom: 1px solid var(--line-strong);
-  background: var(--bg-muted);
-  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  padding: 8px 16px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .w1-topbar-row {
@@ -412,9 +413,21 @@ select:focus-visible,
   gap: 8px;
 }
 
+.w1-conn-btn {
+  border: 1px solid var(--line);
+  background: var(--bg-muted);
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.w1-conn-btn:hover {
+  border-color: var(--line-strong);
+}
+
 .w1-conn-drawer {
   border: 1px dashed var(--line-strong);
-  background: var(--bg);
+  background: var(--bg-muted);
   padding: 10px;
   display: flex;
   flex-wrap: wrap;
@@ -422,33 +435,56 @@ select:focus-visible,
   gap: 10px;
 }
 
-/* Динамический сплит W1 */
+/* Динамический сплит W1 + ползунок изменения размера */
 .w1-workspace {
   flex: 1;
   min-height: 0;
   display: flex;
+  position: relative;
 }
 
 .w1-chat-pane {
   flex: 1;
-  min-width: 310px;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.w1-chat-pane.narrow {
-  flex: 0 0 38%;
-  border-right: 1px solid var(--line-strong);
-}
-
-.w1-tech-pane {
-  flex: 1;
-  min-width: 360px;
+  min-width: 280px;
   display: flex;
   flex-direction: column;
   min-height: 0;
   background: var(--bg);
+}
+
+.w1-chat-pane.split {
+  flex: 1 1 auto;
+}
+
+.w1-resizer {
+  width: 6px;
+  cursor: col-resize;
+  background: var(--bg-muted);
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.w1-resizer:hover {
+  background: var(--bg-subtle);
+  border-color: var(--line-strong);
+}
+
+.w1-tech-pane {
+  flex: 0 0 auto;
+  min-width: 300px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.w1-tech-pane.fullscreen {
+  flex: 1 1 100% !important;
+  width: 100% !important;
 }
 
 .w1-tech-head {
@@ -456,6 +492,7 @@ select:focus-visible,
   border-bottom: 1px solid var(--line);
   background: var(--bg-muted);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -464,53 +501,92 @@ select:focus-visible,
 .w1-tech-body {
   flex: 1;
   overflow-y: auto;
-  padding: 12px;
+  padding: 14px;
 }
 
+/* Новый чат (Состояние 1: композер в центре экрана) */
+.chat-empty-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px 60px;
+  overflow-y: auto;
+}
+
+.chat-empty-inner {
+  width: 100%;
+  max-width: 700px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.chat-empty-head {
+  text-align: center;
+}
+
+/* Активная лента диалога (Состояние 2: ограниченная ширина, без коробок вокруг ответов агента) */
 .chat-messages {
   flex: 1;
   overflow-y: auto;
-  padding: 14px;
+  padding: 18px 20px;
+}
+
+.chat-stream {
+  width: 100%;
+  max-width: 740px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 18px;
 }
 
-.msg-card {
-  border: 1px solid var(--line);
-  padding: 10px 12px;
-  background: var(--bg);
-}
-
-.msg-card.user {
-  border-color: var(--line-strong);
+.turn-user {
+  align-self: flex-end;
+  max-width: 82%;
   background: var(--bg-muted);
-  margin-left: 36px;
+  border: 1px solid var(--line-strong);
+  padding: 10px 14px;
 }
 
-.msg-card.agent {
-  border-color: var(--line-strong);
-  margin-right: 20px;
+.turn-agent {
+  align-self: stretch;
+  padding: 2px 0;
 }
 
-.msg-meta {
-  display: flex;
-  justify-content: space-between;
+.turn-meta {
   font-size: 12px;
   color: var(--ink-muted);
-  margin-bottom: 6px;
+  margin-bottom: 4px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.turn-body {
+  white-space: pre-wrap;
+}
+
+.inline-artifact-box {
+  margin-top: 10px;
+  border-left: 3px solid var(--line-strong);
+  background: var(--bg-muted);
+  padding: 8px 12px;
+  font-size: 13px;
 }
 
 .msg-findings {
-  margin-top: 8px;
+  margin-top: 10px;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
 .finding-row {
-  border: 1px solid var(--line-strong);
-  padding: 6px 8px;
+  border: 1px solid var(--line);
+  padding: 7px 10px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -519,42 +595,79 @@ select:focus-visible,
 }
 
 .finding-row.selected {
+  border-color: var(--line-strong);
   background: var(--bg-subtle);
   border-width: 2px;
 }
 
 .agent-op-box {
   border: 1px dashed var(--line-strong);
-  padding: 10px;
-  margin-top: 8px;
+  padding: 10px 12px;
   background: var(--bg-muted);
 }
 
-.chat-composer {
-  border-top: 1px solid var(--line-strong);
-  padding: 10px 14px;
+/* Единый компонент ввода (Unified Composer) */
+.composer-dock {
+  padding: 10px 20px 14px;
   background: var(--bg);
+}
+
+.composer-shell {
+  width: 100%;
+  max-width: 740px;
+  margin: 0 auto;
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.chat-composer-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+.composer-textarea {
+  width: 100%;
+  border: 0;
+  resize: none;
+  background: transparent;
+  padding: 2px 0;
+  outline: none;
+  min-height: 44px;
 }
 
-.chat-composer-tools {
+.composer-attachments {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
+  gap: 6px;
+}
+
+.composer-attach-menu {
+  border-top: 1px dashed var(--line);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   font-size: 12px;
 }
 
-/* Прокручиваемая рабочая страница (W2/W3/W4/ProjectView) */
+.composer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.composer-left-tools,
+.composer-right-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Прокручиваемые страницы (W2/W3/W4/ProjectView) */
 .page-scroll {
   flex: 1;
   overflow-y: auto;
@@ -594,14 +707,23 @@ select:focus-visible,
   font-weight: 600;
 }
 
+/* Уменьшенная колонка списка отчетов в W3 (документ занимает ~75% ширины) */
+.reports-layout {
+  display: grid;
+  grid-template-columns: 270px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
 .split-two {
   display: grid;
-  grid-template-columns: 1fr 1.25fr;
+  grid-template-columns: 1fr 1fr;
   gap: 14px;
   align-items: start;
 }
 
 @media (max-width: 1000px) {
+  .reports-layout,
   .split-two {
     grid-template-columns: 1fr;
   }
@@ -659,7 +781,7 @@ select:focus-visible,
 }
 
 .w5-container {
-  max-width: 760px;
+  max-width: 780px;
   margin: 0 auto;
   background: var(--bg);
   border: 2px solid var(--line-strong);

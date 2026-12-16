@@ -7,34 +7,35 @@
       sectionRecentOpen: true,
       expandedProjects: { "proj-portal": true, "proj-bot": false, "proj-school15": false },
 
-      // Текущий навигационный маршрут в W1-W4: w1_chat | w1_project | w2_tasks | w3_reports | w4_profile
+      // Навигация W1-W4: w1_chat | w1_project | w2_tasks | w3_reports | w4_profile
       activeView: "w1_chat",
       activeProjectId: "proj-portal",
       activeChatId: "chat-portal-auth",
       selectedProjectOverviewId: "proj-portal",
 
-      // Служебные стендовые условия (не часть целевого UI)
+      // Стендовые условия (в служебной панели прототипа)
       stopRuleActive: true,
+      stopRuleReview: {
+        logId: "log-2",
+        reviewedByL2: false,
+        note: ""
+      },
       aiUnavailable: false,
-      ouViewState: "incident", // incident | healthy | unavailable (для W5)
-      l2BlindReviewerMode: false, // симуляция входа как независимый L2-2 (T19)
+      ouViewState: "incident", // incident | healthy | unavailable
+      l2BlindReviewerMode: false,
 
-      // Настройки компактного раскрывателя подключения модуля в W1
+      // UI-состояния W1
       connDrawerOpen: false,
+      attachMenuOpen: false,
+      voiceListening: false,
+      techWidthPct: 50, // динамическая ширина правой панели (управляется пользователем)
+      techFullscreen: false,
 
-      // Вкладки и выборы экранов W2-W4
-      w2Tab: {
-        l1: "my",
-        l2: "review",
-        partner: "orders"
-      },
-      w3Tab: {
-        l1: "drafts",
-        l2: "incoming",
-        partner: "verdicts"
-      },
-      selectedTaskId: "task-portal-v12",
+      // Вкладки и выбор в W2-W4
+      w2Tab: { l1: "my", l2: "review", partner: "orders" },
       selectedReportId: "rep-portal-v12",
+      selectedRevisionNum: 1,
+      expandedArtifactIds: { "art-f1": true },
       showFullShaProject: false,
       showFullShaReport: false,
 
@@ -55,7 +56,7 @@
           admissionValid: true,
           targetUrl: "https://sandbox-portal.omsk-edu.local",
           runtimeType: "URL + Docker",
-          standStatus: "connected", // connected | error
+          standStatus: "connected",
           selectedVersionId: "v1.2",
           versions: [
             {
@@ -66,7 +67,7 @@
               openDefects: 2,
               manualRetestDone: false,
               passportId: null,
-              statusText: "На проверке (есть дефекты)"
+              statusText: "На проверке (2 критичных дефекта)"
             },
             {
               id: "v1.3",
@@ -134,17 +135,20 @@
         {
           id: "chat-portal-auth",
           projectId: "proj-portal",
+          boundContextId: "proj-portal",
           pinnedVersion: "v1.2",
           taskId: "task-portal-v12",
+          reportId: "rep-portal-v12",
           title: "Аудит авторизации",
           blindNoAi: false,
           draftText: "",
+          analysisMode: "deep", // fast | deep | stand
+          attachments: ["routes/schedule.ts", "middleware/auth.ts"],
           techMode: "finding", // collapsed | finding | stand | logs
           selectedFindingId: "f-idor",
-          logsTab: "raw", // raw | agent
+          logsTab: "raw",
           logsQuery: "",
           logsSource: "all",
-          logsPeriod: "today_09",
           agentOp: null,
           messages: [
             {
@@ -158,21 +162,26 @@
               author: "КиберЩит (Агент)",
               time: "09:15",
               text: "Первичный анализ и проверка стенда завершены. Найдены 2 критичные проблемы в сборке v1.2.",
+              inlineArtifact: "Быстрая проверка заголовков (CSP/HSTS): 2 из 2 базовых заголовков безопасности присутствуют.",
               findings: [
                 {
                   id: "f-idor",
                   severity: "Крит",
+                  detailKind: "diff",
                   title: "IDOR: чтение чужого расписания",
                   location: "routes/schedule.ts:61",
-                  diff: "- return db.getSchedule(req.params.groupId)\n+ if (req.user.groupId !== req.params.groupId) return res.status(403).end()\n+ return db.getSchedule(req.params.groupId)",
+                  summary: "Маршрут GET /api/group/:groupId возвращает данные без сверки groupId текущего пользователя.",
+                  diff: "- router.get('/group/:groupId', (req, res) => {\n-   return res.json(db.getSchedule(req.params.groupId));\n- });\n+ router.get('/group/:groupId', requireAuth, (req, res) => {\n+   if (req.user.role !== 'admin' && req.user.groupId !== req.params.groupId) {\n+     return res.status(403).json({ error: 'forbidden_group' });\n+   }\n+   return res.json(db.getSchedule(req.params.groupId));\n+ });",
                   poc: "GET /api/group/14 -> 200 OK (получены 24 записи другой группы)"
                 },
                 {
                   id: "f-jwt",
-                  severity: "Выс",
+                  severity: "Крит",
+                  detailKind: "brief",
                   title: "Принятие JWT без проверки подписи alg=none",
                   location: "middleware/auth.ts:28",
-                  diff: "- jwt.decode(token)\n+ jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] })",
+                  summary: "Токен декодируется через jwt.decode без верификации подписи, что позволяет подделать роль admin.",
+                  diff: "- const payload = jwt.decode(token);\n+ const payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });",
                   poc: "Authorization: Bearer eyJhbGciOiJub25lIn0... -> 200 OK (роль изменена на admin)"
                 }
               ]
@@ -182,89 +191,94 @@
         {
           id: "chat-portal-retest",
           projectId: "proj-portal",
+          boundContextId: "proj-portal",
           pinnedVersion: "v1.3",
           taskId: "task-portal-v13",
+          reportId: null,
           title: "Повторная проверка v1.3",
           blindNoAi: false,
           draftText: "",
+          analysisMode: "stand",
+          attachments: [],
           techMode: "collapsed",
           selectedFindingId: null,
           logsTab: "raw",
           logsQuery: "",
           logsSource: "all",
-          logsPeriod: "today_09",
           agentOp: null,
           messages: [
             {
               id: "m-rt-1",
-              author: "Система",
+              author: "КиберЩит (Агент)",
               time: "13:50",
-              text: "Чат жестко привязан к новой сборке v1.3 (ПР-095). Предыдущие чаты по v1.2 сохранены отдельно в истории. Выполните ручной ре-тест закрытия IDOR и JWT перед выпуском КиберПаспорта."
+              text: "Сессия жестко закреплена за сборкой v1.3 (ПР-095). Предыдущие чаты по v1.2 остались в истории без изменений. Откройте стенд, чтобы подтвердить закрытие IDOR и JWT."
             }
           ]
         },
         {
           id: "chat-bot-prompt",
           projectId: "proj-bot",
+          boundContextId: "proj-bot",
           pinnedVersion: "v1.0",
           taskId: "task-bot-v10",
+          reportId: null,
           title: "Проверка системного промпта",
           blindNoAi: false,
           draftText: "",
+          analysisMode: "deep",
+          attachments: [],
           techMode: "collapsed",
           selectedFindingId: null,
           logsTab: "raw",
           logsQuery: "",
           logsSource: "all",
-          logsPeriod: "today_09",
           agentOp: null,
-          messages: [
-            {
-              id: "m-bot-1",
-              author: "КиберЩит (Агент)",
-              time: "10:05",
-              text: "Модуль готов к тестированию промпт-инъекций и проверки на несанкционированные внешние вызовы (v1.0)."
-            }
-          ]
+          messages: [] // Начинается как чистый новый чат (Состояние 1)!
         },
         {
           id: "chat-ou-1042",
           projectId: "proj-school15",
+          boundContextId: "proj-school15",
           pinnedVersion: "И-1042",
           taskId: "task-ou-1042",
+          reportId: "rep-ou-1042",
           title: "Инцидент 502 (/auth)",
           blindNoAi: false,
           draftText: "",
+          analysisMode: "deep",
+          attachments: [],
           techMode: "logs",
           selectedFindingId: null,
           logsTab: "raw",
           logsQuery: "",
           logsSource: "all",
-          logsPeriod: "today_09",
           agentOp: null,
           messages: [
             {
               id: "m-ou-1",
               author: "КиберЩит (Агент)",
               time: "09:20",
-              text: "Выявлено 4 ошибки 502 Bad Gateway на шлюзе Школы N15 (/auth). Предполагаемая причина: истекший TLS-сертификат. Для сверки проверьте вкладку «Исходные обезличенные события» в развернутых логах."
+              text: "На шлюзе Школы N15 зафиксированы 4 ошибки 502 (/auth). Администратор ОУ подтвердил обновление сертификата. Проверьте исходные события во вкладке «Исходные обезличенные события» перед закрытием."
             }
           ]
         },
         {
           id: "chat-recent-nginx",
           projectId: null,
-          pinnedVersion: "Вне проекта",
+          boundContextId: null, // В свободном чате логи чужих узлов НЕ подключены, пока явно не выбран разрешенный контекст!
+          pinnedVersion: "Без проекта",
           taskId: null,
-          title: "Проверка конфига nginx",
+          reportId: null,
+          title: "Конфигурация заголовков nginx",
           blindNoAi: false,
           draftText: "",
+          analysisMode: "fast",
+          attachments: [],
           techMode: "collapsed",
           selectedFindingId: null,
           logsTab: "raw",
           logsQuery: "",
           logsSource: "all",
-          logsPeriod: "today_09",
           agentOp: null,
           messages: [
             {
@@ -277,25 +291,29 @@
               id: "m-rec-2",
               author: "КиберЩит (Агент)",
               time: "08:50",
-              text: "Добавьте X-Frame-Options: SAMEORIGIN и директиву frame-ancestors 'self' в Content-Security-Policy. Примечание: в этот свободный чат запрещено прикреплять материалы контрольных зачетных задач (T06)."
+              text: "Добавьте X-Frame-Options: SAMEORIGIN и директиву frame-ancestors 'self' в Content-Security-Policy.",
+              inlineArtifact: "Snippet nginx: add_header X-Frame-Options \"SAMEORIGIN\" always;"
             }
           ]
         },
         {
           id: "chat-exam-1049",
           projectId: null,
+          boundContextId: "task-exam-1049",
           pinnedVersion: "Зачетная (И-1049)",
           taskId: "task-exam-1049",
+          reportId: "rep-exam-1049",
           title: "Зачет: Шлюз ИТ-колледжа (без ИИ)",
           blindNoAi: true,
           hiddenInRecent: true,
           draftText: "",
+          analysisMode: "none",
+          attachments: [],
           techMode: "logs",
           selectedFindingId: null,
           logsTab: "raw",
           logsQuery: "",
           logsSource: "all",
-          logsPeriod: "today_09",
           agentOp: null,
           examNotesCause: "",
           examNotesPlan: "",
@@ -304,7 +322,7 @@
               id: "m-ex-1",
               author: "Система аттестации",
               time: "09:33",
-              text: "Серверная изоляция режима без ИИ активна (И-1049). Вызовы ИИ, старые подсказки и перенос контекста этого инцидента в другие чаты заблокированы сервером. Изучите исходные обезличенные события и сформируйте собственный вывод."
+              text: "Контрольная задача И-1049 открыта в изолированном режиме без ИИ. Изучите исходные обезличенные события и зафиксируйте причину и план мер."
             }
           ]
         }
@@ -319,7 +337,8 @@
           taskId: "task-ou-1042",
           rawText: "nginx proxy-015: SSL_do_handshake() failed (cert expired) on /auth [PII masked]",
           agentNote: "Отнесено к инциденту И-1042 (сбой TLS /auth)",
-          aiTaggedNoise: false
+          aiTaggedNoise: false,
+          isCriticalMiss: false
         },
         {
           id: "log-2",
@@ -328,8 +347,9 @@
           projectId: "proj-school15",
           taskId: "task-ou-1042",
           rawText: "canary-probe: synthetic auth check -> HTTP 502 (missed by filter rule #12)",
-          agentNote: "Помечено моделью как шум (потенциальный критический пропуск!)",
-          aiTaggedNoise: true
+          agentNote: "Ошибочно отнесено моделью к шуму (критический пропуск S40/Canary)",
+          aiTaggedNoise: true,
+          isCriticalMiss: true
         },
         {
           id: "log-3",
@@ -339,7 +359,8 @@
           taskId: "task-ou-1042",
           rawText: "plan_reply msg-89f2a: OU-ADM-15 подтвердил обновление сертификата",
           agentNote: "Ожидает подтверждения проверки порта 443 со стороны L2",
-          aiTaggedNoise: false
+          aiTaggedNoise: false,
+          isCriticalMiss: false
         },
         {
           id: "log-4",
@@ -348,8 +369,9 @@
           projectId: null,
           taskId: "task-exam-1049",
           rawText: "sshd: 412 failed password attempts for deploy-svc from 198.51.100.42",
-          agentNote: null, // В режиме blind_no_ai выводы ИИ не передаются сервером!
-          aiTaggedNoise: false
+          agentNote: null,
+          aiTaggedNoise: false,
+          isCriticalMiss: false
         },
         {
           id: "log-5",
@@ -359,7 +381,8 @@
           taskId: "task-exam-1049",
           rawText: "ufw audit: port 22/tcp ALLOW IN Anywhere on public interface",
           agentNote: null,
-          aiTaggedNoise: false
+          aiTaggedNoise: false,
+          isCriticalMiss: false
         },
         {
           id: "log-6",
@@ -369,7 +392,19 @@
           taskId: "task-portal-v12",
           rawText: "GET /api/group/14 by user_group=11 -> HTTP 200 (24 records returned)",
           agentNote: "Подтверждено воспроизведение IDOR (находка F-01)",
-          aiTaggedNoise: false
+          aiTaggedNoise: false,
+          isCriticalMiss: false
+        },
+        {
+          id: "log-7",
+          time: "09:13:05",
+          source: "sandbox-portal",
+          projectId: "proj-portal",
+          taskId: "task-portal-v12",
+          rawText: "POST /api/admin/users with JWT alg=none -> HTTP 200",
+          agentNote: "Подтверждено воспроизведение подделки JWT (находка F-02)",
+          aiTaggedNoise: false,
+          isCriticalMiss: false
         }
       ],
 
@@ -379,8 +414,8 @@
           title: "Аудит прав доступа и токенов (v1.2)",
           projectId: "proj-portal",
           versionLabel: "v1.2",
-          kind: "audit", // audit | retest | incident | blind_exam
-          statusForL1: "my", // available | my | submitted
+          kind: "audit",
+          statusForL1: "my",
           assigneeL1: "C-027",
           chatId: "chat-portal-auth",
           ttlHoursLeft: 21,
@@ -397,7 +432,7 @@
           projectId: null,
           versionLabel: "Зачет 0-6",
           kind: "blind_exam",
-          statusForL1: "my", // Назначена наставником сразу в Мои задачи!
+          statusForL1: "my",
           assigneeL1: "C-027",
           chatId: "chat-exam-1049",
           ttlHoursLeft: 14,
@@ -466,21 +501,43 @@
           title: "Портал колледжа · Аудит v1.2",
           authorL1: "Антон Петров (С-027)",
           mentorL2: "Дмитрий Морозов (подвязан автоматически)",
-          lifecycleState: "draft", // draft | submitted | returned | verdict_sent | passport_issued
+          lifecycleState: "draft",
           blindNoAi: false,
           artifacts: [
-            "Находка F-01: IDOR в routes/schedule.ts:61 (diff патча)",
-            "Доказательство PoC: GET /api/group/14 -> 200 OK (24 записи)",
-            "Лог 09:12:11 (sandbox-portal)"
+            {
+              id: "art-f1",
+              kind: "finding",
+              severity: "Крит",
+              title: "F-01: IDOR на маршруте расписания (routes/schedule.ts:61)",
+              content: "PoC: GET /api/group/14 -> HTTP 200 OK (24 чужих записи)\n\nДифф правки:\n- return res.json(db.getSchedule(req.params.groupId));\n+ if (req.user.groupId !== req.params.groupId) return res.status(403).end();",
+              excluded: false
+            },
+            {
+              id: "art-f2",
+              kind: "finding",
+              severity: "Крит",
+              title: "F-02: Принятие JWT с alg=none (middleware/auth.ts:28)",
+              content: "PoC: POST /api/admin/users с токеном alg=none -> HTTP 200 OK (эскалация роли до admin)\n\nДифф правки:\n- jwt.decode(token)\n+ jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] })",
+              excluded: false
+            },
+            {
+              id: "art-l6",
+              kind: "log",
+              severity: "Факт",
+              title: "Исходный лог 09:12:11 и 09:13:05 (sandbox-portal)",
+              content: "09:12:11 GET /api/group/14 by user_group=11 -> HTTP 200\n09:13:05 POST /api/admin/users with JWT alg=none -> HTTP 200",
+              excluded: false
+            }
           ],
-          draftSummary: "Обнаружен несанкционированный доступ к расписанию чужой группы (IDOR) и прием неподписанных токенов. Рекомендуется добавить проверку groupId и белый список алгоритмов JWT.",
+          draftSummary: "В сборке v1.2 подтверждены 2 критичные уязвимости: несанкционированный доступ к расписанию чужой группы (IDOR, F-01) и прием неподписанных токенов JWT с alg=none (F-02). Рекомендуется внедрить сверку groupId и строгий алгоритм HS256.",
           revisions: [
             {
               rev: 1,
               time: "15.12 17:40",
               status: "Возвращено наставником",
-              note: "Первая редакция без PoC-запроса. Приложите точный ответ HTTP и дифф исправления.",
-              summarySnapshot: "Найдены ошибки авторизации, требуется доработка."
+              note: "В первой редакции не был приложен PoC для JWT alg=none (F-02). Добавьте второе доказательство и точный дифф.",
+              summarySnapshot: "Найдены 2 ошибки авторизации в v1.2, приложен только IDOR.",
+              attachedTitles: ["F-01: IDOR на маршруте расписания"]
             }
           ],
           customerVerdictText: "",
@@ -497,8 +554,22 @@
           lifecycleState: "submitted",
           blindNoAi: true,
           artifacts: [
-            "Сырой лог 09:31:02: sshd 412 failed attempts (deploy-svc)",
-            "Сырой лог 09:32:18: ufw port 22/tcp open Anywhere"
+            {
+              id: "art-ex-1",
+              kind: "log",
+              severity: "Факт",
+              title: "Сырой лог 09:31:02: sshd 412 failed attempts",
+              content: "09:31:02 it-college-fw sshd: 412 failed password attempts for deploy-svc from 198.51.100.42",
+              excluded: false
+            },
+            {
+              id: "art-ex-2",
+              kind: "log",
+              severity: "Факт",
+              title: "Сырой лог 09:32:18: ufw port 22/tcp open",
+              content: "09:32:18 it-college-fw ufw audit: port 22/tcp ALLOW IN Anywhere on public interface",
+              excluded: false
+            }
           ],
           draftSummary: "Зафиксирован подбор пароля по SSH из внешней сети. Порт 22 открыт для всех адресов. План мер: закрыть порт 22 на внешний периметр, включить fail2ban и вход по ключам.",
           revisions: [
@@ -507,10 +578,10 @@
               time: "16.12 10:05",
               status: "Отправлено на оценку (рубрика 0-6)",
               note: "Первичная сдача без помощи ИИ.",
-              summarySnapshot: "Зафиксирован подбор пароля по SSH..."
+              summarySnapshot: "Зафиксирован подбор пароля по SSH с внешнего адреса 198.51.100.42 при открытом порте 22.",
+              attachedTitles: ["Сырой лог 09:31:02", "Сырой лог 09:32:18"]
             }
           ],
-          // Независимая оценка (T19)
           assessment: {
             scoreL2_1: 5,
             reviewerL2_1: "L2-01 (Морозов Д.)",
@@ -534,17 +605,32 @@
           lifecycleState: "submitted",
           blindNoAi: false,
           artifacts: [
-            "Событие 09:15:02 proxy-015 SSL handshake failed",
-            "Ответ ОУ-ADM-15 (msg-89f2a, 09:24): сертификат обновлен"
+            {
+              id: "art-ou-1",
+              kind: "log",
+              severity: "Факт",
+              title: "Событие 09:15:02 proxy-015 SSL handshake failed",
+              content: "nginx proxy-015: SSL_do_handshake() failed (cert expired) on /auth [PII masked]",
+              excluded: false
+            },
+            {
+              id: "art-ou-2",
+              kind: "reply",
+              severity: "ОУ",
+              title: "Ответ ОУ-ADM-15 (msg-89f2a, 09:24)",
+              content: "Администратор школы подтвердил обновление сертификата и перезапуск nginx.",
+              excluded: false
+            }
           ],
-          draftSummary: "Администратор Школы N15 подтвердил обновление сертификата. Требуется контрольная проверка узла и закрытие (или отправка карточки НКЦКИ 187-ФЗ при статусе КИИ).",
+          draftSummary: "Администратор Школы N15 подтвердил обновление сертификата. Требуется контрольная проверка узла и закрытие (или отправка карточки НКЦКИ 187-ФЗ).",
           revisions: [
             {
               rev: 1,
               time: "16.12 09:28",
               status: "Ожидает решения L2",
               note: "Передано после ответа ОУ.",
-              summarySnapshot: "Сертификат обновлен администратором ОУ."
+              summarySnapshot: "Сертификат обновлен администратором ОУ.",
+              attachedTitles: ["Событие 09:15:02", "Ответ ОУ-ADM-15"]
             }
           ],
           customerVerdictText: "",
@@ -552,7 +638,6 @@
         }
       ],
 
-      // W4 Профиль и гранулярные согласия 152-ФЗ (задел)
       practiceEntries: [
         { id: "pr-1", title: "Аудит учебного портала v1.1", source: "Проверка сборки", date: "10.12.2026", score: "Принято L2" },
         { id: "pr-2", title: "Контрольный разбор инцидента (без ИИ)", source: "Аттестация смены", date: "16.12.2026", score: "5/6 (ожидает L2-2)" }
@@ -562,22 +647,54 @@
         { id: "c-r02", employer: "Партнер Р-02 (Регион-Софт)", active: false, history: "Отозвано стажером 15.12.2026" }
       ],
 
-      // W5 Инцидент для Админа ОУ (T02, T14, T17)
+      // W5: Несколько одновременных обращений и результаты повторной проверки
       ouCabinet: {
         orgName: "Школа N15 г. Омск",
-        incidentId: "И-1042",
-        issueHeadline: "Сбой входа в электронный журнал (истек сертификат безопасности)",
-        issueExplain: "При открытии страницы входа появляется ошибка соединения. Персональные данные учеников не затронуты.",
-        steps: [
-          "Обновите сертификат безопасности на входном веб-сервере школы.",
-          "Перезапустите службу nginx командой systemctl reload nginx.",
-          "Нажмите кнопку ниже, чтобы центр автоматически перепроверил доступность входа."
-        ],
-        commentDraft: "",
-        lastReplyId: null,
-        lastReplyTime: null,
-        verificationStatus: "Ожидает подтверждения от школы",
-        bufferCountOffline: 10
+        monitoringNote: "Мониторинг узла активен · последняя синхронизация 09:42 OMST",
+        selectedAppealId: "И-1042",
+        bufferCountOffline: 10,
+        appeals: [
+          {
+            id: "И-1042",
+            status: "action_required", // action_required | verifying | resolved
+            headline: "Сбой входа в электронный журнал (истек сертификат безопасности)",
+            explain: "При открытии страницы входа браузер выдает ошибку соединения. По данным проверки периметра в 09:18 утечка учетных записей и данных учеников не зафиксирована.",
+            steps: [
+              "Обновите сертификат безопасности на входном веб-сервере школы.",
+              "Перезапустите службу nginx командой systemctl reload nginx.",
+              "Нажмите кнопку ниже, чтобы центр автоматически перепроверил доступность входа."
+            ],
+            commentDraft: "",
+            lastReplyId: null,
+            recheckResult: "Ожидает подтверждения от школы"
+          },
+          {
+            id: "И-1045",
+            status: "action_required",
+            headline: "Частые ошибки входа с внешнего адреса на гостевом портале Wi-Fi",
+            explain: "Зафиксирована серия подбора паролей на страницу настроек роутера. Доступ к внутренней сети не получен.",
+            steps: [
+              "Отключите доступ к панели управления роутером со стороны внешнего интернета.",
+              "Смените пароль администратора роутера на длинный (от 14 символов).",
+              "Подтвердите выполнение для повторной проверки внешнего порта."
+            ],
+            commentDraft: "",
+            lastReplyId: null,
+            recheckResult: "Ожидает выполнения инструкции"
+          },
+          {
+            id: "И-1039",
+            status: "resolved",
+            headline: "Недоступность резервного почтового шлюза школы",
+            explain: "Ранее возникала ошибка подключения при отправке уведомлений родителям.",
+            steps: [
+              "Перезапуск почтового релея выполнен 16.12 в 08:25."
+            ],
+            commentDraft: "Сервис перезапущен",
+            lastReplyId: "msg-88a04",
+            recheckResult: "Повторная проверка центра пройдена 16.12 в 08:40 - порт 465 работает штатно, обращение закрыто."
+          }
+        ]
       }
     };
   }
