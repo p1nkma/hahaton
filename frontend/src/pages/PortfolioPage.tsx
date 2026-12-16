@@ -5,205 +5,191 @@ import {
   Card,
   CardBody,
   CardHeader,
-  DataTable,
   OperationalStrip,
   PageHeader,
 } from "../design-system";
 import { useAppStore } from "../store/appStore";
 
-interface RubricCriterion {
-  id: string;
-  criterion: string;
-  evidence: string;
-  score: string;
-  status: string;
-  tone: "ok" | "warn";
-}
-
-const RUBRIC_S027: RubricCriterion[] = [
-  {
-    id: "R-01",
-    criterion: "Самостоятельный триаж в AI-SOC без ИИ (blind_no_ai)",
-    evidence: "Инцидент И-1049 · вердикт по SSH brute-force",
-    score: "2 / 2",
-    status: "Зачтено L2-2",
-    tone: "ok",
-  },
-  {
-    id: "R-02",
-    criterion: "Ручной пентест и воспроизводимый PoC на Полигоне",
-    evidence: "Проект П-028 v1.3 · IDOR /api/group/:id",
-    score: "2 / 2",
-    status: "Зачтено L2-2",
-    tone: "ok",
-  },
-  {
-    id: "R-03",
-    criterion: "Оформление мер реагирования и передача смены (T04)",
-    evidence: "План ОУ и сводка передачи смены N2",
-    score: "1 / 2",
-    status: "Уточнить SLA",
-    tone: "warn",
-  },
-];
-
-interface PracticeRecord {
-  id: string;
-  source: string;
-  target: string;
-  evidenceLabel: string;
-  schemaHint: string;
-  signature: string;
-}
-
-const PRACTICE_RECORDS: PracticeRecord[] = [
-  {
-    id: "N1",
-    source: "SOC",
-    target: "И-1042",
-    evidenceLabel: "Только AI-SOC (без стенда Полигона)",
-    schemaHint: "Схема БД: CHECK {xor} - incident_id = И-1042, run_id = NULL",
-    signature: "Подписано L2",
-  },
-  {
-    id: "N2",
-    source: "Полигон",
-    target: "П-028 v1.3",
-    evidenceLabel: "Только Полигон (без инцидента SOC)",
-    schemaHint: "Схема БД: CHECK {xor} - run_id = ПР-095, incident_id = NULL",
-    signature: "Паспорт КП-031",
-  },
-];
-
 export const PortfolioPage: React.FC = () => {
-  const { role, consentGranted, toggleConsent } = useAppStore();
+  const {
+    role,
+    projects,
+    incidents,
+    team,
+    consentGranted,
+    toggleConsent,
+    setActiveProjectId,
+    setRoute,
+    setSandboxTab,
+  } = useAppStore();
 
   if (role !== "l1") {
     return (
       <OperationalStrip tag="RBAC 403" tone="crit">
-        Личное портфолио и управление согласиями 152-ФЗ доступны только Стажеру L1.
+        Раздел «Мой профиль и практика» доступен только стажеру-практиканту.
       </OperationalStrip>
     );
   }
 
+  const workedProjects = projects.filter((p) => p.inWorkByTrainee);
+  const myTeamCard = team.find((m) => m.id === "T-01");
+
+  const openProjectReport = (projectId: string) => {
+    setActiveProjectId(projectId);
+    setSandboxTab("report");
+    setRoute("sandbox");
+  };
+
   return (
     <>
       <PageHeader
-        title="Цифровое портфолио стажера С-027"
+        title="Антон Петров (ОмГТУ · ИБ-31)"
         meta={
           <>
-            <Badge tone="ok">5 / 6 · Зачет без ИИ</Badge>
-            <Badge tone="mono">Паспорт: КП-031 (П-028 v1.3)</Badge>
+            <Badge tone="mono">Мой профиль и практика</Badge>
+            {myTeamCard && <Badge tone="ok">{myTeamCard.readiness}</Badge>}
+            <Badge tone={consentGranted ? "ok" : "warn"}>
+              {consentGranted ? "Профиль открыт партнерам МСП" : "Профиль скрыт (152-ФЗ)"}
+            </Badge>
           </>
         }
       />
 
       <Card>
-        <CardHeader title="Личный итог аттестации С-027 (рубрика без ИИ)" />
-        <DataTable
-          rowKey={(r) => r.id}
-          rows={RUBRIC_S027}
-          columns={[
-            {
-              key: "criterion",
-              header: "Критерий оценки (С-027)",
-              render: (r) => (
-                <div>
-                  <div>
-                    <strong>{r.criterion}</strong>
-                  </div>
-                  <div style={{ fontSize: 11.5, color: "var(--ink-secondary)" }}>{r.evidence}</div>
-                </div>
-              ),
-            },
-            {
-              key: "score",
-              header: "Балл",
-              render: (r) => <code>{r.score}</code>,
-            },
-            {
-              key: "status",
-              header: "Вердикт",
-              render: (r) => <Badge tone={r.tone}>{r.status}</Badge>,
-            },
-          ]}
+        <CardHeader
+          title="Проекты и разборы в моей практике"
+          right={<Badge tone="mono">В работе: {workedProjects.length}</Badge>}
         />
+        <CardBody style={{ display: "grid", gap: 12 }}>
+          {workedProjects.length === 0 ? (
+            <div style={{ fontSize: 13, color: "var(--ink-secondary)" }}>
+              Пока нет проектов в работе - выберите открытый стенд в разделе «Проекты и Полигон».
+            </div>
+          ) : (
+            workedProjects.map((project) => {
+              const findingsCount =
+                project.activeVer === "v1.3"
+                  ? project.findingsV13.length
+                  : project.findingsV12.length;
+              return (
+                <div
+                  key={project.id}
+                  style={{
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: "var(--radius-md)",
+                    padding: 12,
+                    display: "grid",
+                    gap: 8,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 8,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <strong>{project.name}</strong>
+                      <Badge tone="mono">{project.id}</Badge>
+                      <Badge>{project.stack}</Badge>
+                      <Badge tone="ok">Находок: {findingsCount}</Badge>
+                      {project.passportIssued && <Badge tone="ok">КиберПаспорт выдан</Badge>}
+                    </div>
+                    <Button
+                      variant="primary"
+                      style={{ minHeight: 44 }}
+                      onClick={() => openProjectReport(project.id)}
+                    >
+                      Открыть отчёт в Полигоне
+                    </Button>
+                  </div>
+
+                  <div style={{ fontSize: 12.5, color: "var(--ink-secondary)" }}>
+                    <strong>Отзыв эксперта ({project.expertAuthor}):</strong>{" "}
+                    {project.expertComment}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </CardBody>
       </Card>
 
       <div className="cs-grid-2">
         <Card>
           <CardHeader
-            title="Подтвержден один источник: AI-SOC или Полигон"
-            right={
-              <Badge tone="ok" title="Ограничение целостности БД: CHECK {xor} (incident_id или run_id)">
-                Один источник
-              </Badge>
-            }
+            title="Инциденты SOC"
+            right={<Badge tone="mono">Кейсов: {incidents.length}</Badge>}
           />
-          <DataTable
-            rowKey={(r) => r.id}
-            rows={PRACTICE_RECORDS}
-            columns={[
-              {
-                key: "id",
-                header: "Запись",
-                render: (r) => <strong>{r.id}</strong>,
-              },
-              {
-                key: "source",
-                header: "Контур",
-                render: (r) => (
-                  <span>
-                    {r.source} · {r.target}
-                  </span>
-                ),
-              },
-              {
-                key: "evidence",
-                header: "Подтверждение источника",
-                render: (r) => (
-                  <span title={r.schemaHint} style={{ color: "var(--ink-secondary)" }}>
-                    {r.evidenceLabel}
-                  </span>
-                ),
-              },
-              {
-                key: "signature",
-                header: "Подпись L2",
-                render: (r) => <Badge tone="ok">{r.signature}</Badge>,
-              },
-            ]}
-          />
+          <CardBody style={{ display: "grid", gap: 10 }}>
+            {incidents.map((inc) => (
+              <div
+                key={inc.id}
+                style={{
+                  border: "1px solid var(--border-subtle)",
+                  borderRadius: "var(--radius-md)",
+                  padding: 10,
+                  display: "grid",
+                  gap: 6,
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 8,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    <Badge tone="mono">{inc.id}</Badge>
+                    <strong>{inc.title}</strong>
+                  </div>
+                  <Badge tone={inc.closed ? "ok" : "warn"}>
+                    {inc.closed ? "Закрыт" : "В работе"}
+                  </Badge>
+                </div>
+                <div style={{ fontSize: 12, color: "var(--ink-secondary)" }}>
+                  {inc.orgName} · {inc.shortDesc}
+                </div>
+                <div style={{ fontSize: 12.5 }}>{inc.hypothesis}</div>
+              </div>
+            ))}
+          </CardBody>
         </Card>
 
         <Card>
           <CardHeader
-            title="Согласие на передачу профиля партнерам 152-ФЗ"
+            title="Видимость резюме для компаний (152-ФЗ)"
             right={
-              <Badge tone={consentGranted ? "ok" : "crit"}>
-                {consentGranted ? "Активно" : "Отозвано"}
+              <Badge tone={consentGranted ? "ok" : "warn"}>
+                {consentGranted ? "Открыт партнерам МСП" : "Скрыт от партнеров МСП"}
               </Badge>
             }
           />
-          <CardBody style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-              <div>
-                <div>
-                  <strong>Партнер Р-04 (МСП)</strong>
-                </div>
-                <div style={{ fontSize: 12, color: "var(--ink-secondary)", marginTop: 2 }}>
-                  Объем передачи: зачет 5 / 6, навыки и паспорт КП-031 (без логов ОУ и ПДн).
-                </div>
-              </div>
-              <Button variant={consentGranted ? "secondary" : "primary"} onClick={toggleConsent}>
-                {consentGranted ? "Отозвать согласие (152-ФЗ)" : "Выдать согласие (152-ФЗ)"}
-              </Button>
+          <CardBody style={{ display: "grid", gap: 12 }}>
+            <div style={{ fontSize: 13, lineHeight: 1.5 }}>
+              {consentGranted
+                ? "Ваш профиль практиканта сейчас открыт для партнеров МСП: компании видят ваши практические кейсы, стек и могут пригласить вас в закрытый проект."
+                : "Ваш профиль сейчас скрыт от партнеров МСП по 152-ФЗ: компании не видят ваше имя и кейсы в списке кандидатов."}
             </div>
-            <div
-              style={{ fontSize: 12, color: "var(--ink-secondary)" }}
-              title="Техническое поле БД: revoked_at (сценарий T10)"
-            >
-              При нажатии кнопки статус согласия обновляется мгновенно: отзыв скрывает профиль стажера с витрины партнеров МСП.
+            <div style={{ fontSize: 12, color: "var(--ink-secondary)" }}>
+              Переключение работает мгновенно и затрагивает только витрину кандидатов для компаний.
+            </div>
+            <div>
+              <Button
+                variant={consentGranted ? "secondary" : "primary"}
+                style={{ minHeight: 44 }}
+                onClick={toggleConsent}
+              >
+                {consentGranted
+                  ? "Скрыть профиль от партнеров МСП"
+                  : "Открыть профиль для партнеров МСП"}
+              </Button>
             </div>
           </CardBody>
         </Card>

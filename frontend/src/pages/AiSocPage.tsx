@@ -1,281 +1,244 @@
 import { useState } from "react";
-import { Badge, Button, Card, CardBody, CardHeader, DataTable, OperationalStrip, PageHeader, Tabs } from "../design-system";
-import type { TabDef } from "../design-system";
+import {
+  Badge, Button, Card, CardBody, CardHeader, DataTable, OperationalStrip, PageHeader, StatusStrip, Tabs,
+} from "../design-system";
+import type { Column } from "../design-system";
 import { useAppStore } from "../store/appStore";
 import type { SocIncident, TelemetryEvent } from "../store/appStore";
 
+const SCHOOL = "Школа N15 г. Омск";
 const stack = { display: "grid", gap: 12, minWidth: 0 };
-
 const inline = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 } as const;
 
-function priorityDot(color: string) {
-  return <span aria-hidden="true" style={{
-    display: "inline-block", width: 7, height: 7, flexShrink: 0, borderRadius: "50%", background: color,
-  }} />;
-}
-
-function slaRemaining(value: string) {
-  const match = /^(\d+)\s*\/\s*(\d+) мин$/.exec(value);
-  return match ? `${Math.max(0, Number(match[2]) - Number(match[1]))} мин` : value;
-}
-
-function IncidentTelemetry({ events, compact = false }: { events: TelemetryEvent[]; compact?: boolean }) {
-  const [query, setQuery] = useState("");
-  const search = query.trim().toLowerCase();
-  const rows = events.filter((event) =>
-    [event.time, event.actorLabel, event.method, event.target, event.status, event.detail]
-      .some((value) => value.toLowerCase().includes(search)),
+function IncidentTimeline({ entries }: { entries: string[] }) {
+  return (
+    <Card>
+      <CardHeader title="Ход инцидента" />
+      <CardBody>
+        <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
+          {entries.map((entry, index) => {
+            const [time, ...description] = entry.split(" · ");
+            return (
+              <li key={index} style={{ display: "grid", gridTemplateColumns: "52px minmax(0, 1fr)", gap: 8 }}>
+                <time style={{ color: "var(--ink-secondary)" }}>{time}</time>
+                <span>{description.join(" · ")}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </CardBody>
+    </Card>
   );
+}
+
+function SchoolIncident({ incident }: { incident: SocIncident }) {
+  const { submitOrgReply } = useAppStore();
+  const [note, setNote] = useState("");
 
   return (
     <div style={stack}>
-      {!compact && <label htmlFor="soc-kuma-search">
-          Поиск по событиям
-          <input id="soc-kuma-search" name="socKumaSearch" className="cs-input" type="search"
-            value={query} onChange={(event) => setQuery(event.target.value)} />
-        </label>}
+      <PageHeader title={SCHOOL} />
       <Card>
-        {compact && <CardHeader title="Последние события KUMA" />}
-        <DataTable rows={rows} rowKey={(row) => row.id} columns={[
-          { key: "time", header: "Время", render: (row) => <time>{row.time}</time> },
-          { key: "actor", header: "Источник", render: (row) => row.actorLabel },
-          { key: "method", header: "Событие", render: (row) => <code>{row.method} {row.target}</code> },
-          { key: "status", header: "Статус", render: (row) => <Badge tone={row.tone}>{row.status}</Badge> },
-          ...(compact ? [] : [{ key: "detail", header: "Детали", render: (row: TelemetryEvent) => row.detail }]),
-        ]} />
-        {rows.length === 0 && <CardBody>Событий не найдено.</CardBody>}
+        <CardHeader
+          title={incident.title}
+          right={incident.closed ? <Badge tone="ok">Закрыт</Badge> : <Badge>В работе</Badge>}
+        />
+        <CardBody style={stack}>
+          {incident.closed ? <div>Инцидент закрыт командой SOC.</div> : (
+            <>
+              <section>
+                <h2 style={{ margin: "0 0 8px", fontSize: 15 }}>Что нужно сделать сейчас</h2>
+                <ol style={{ display: "grid", gap: 6, margin: 0, paddingInlineStart: 20 }}>
+                  {incident.planSteps.map((step) => <li key={step}>{step.replace(/^\d+[.)]\s*/, "")}</li>)}
+                </ol>
+              </section>
+              <form style={stack} onSubmit={(event) => {
+                event.preventDefault();
+                submitOrgReply(incident.id, note.trim());
+                setNote("");
+              }}>
+                <label htmlFor="soc-school-note" style={{ display: "grid", gap: 4 }}>
+                  Комментарий для SOC (необязательно)
+                  <input id="soc-school-note" name="socSchoolNote" className="cs-input"
+                    value={note} onChange={(event) => setNote(event.target.value)} />
+                </label>
+                <div><Button type="submit" variant="primary">Исправлено - отправить в SOC</Button></div>
+              </form>
+            </>
+          )}
+        </CardBody>
       </Card>
+      <IncidentTimeline entries={incident.timeline} />
     </div>
   );
 }
 
-function IncidentWorkbench({ inc }: { inc: SocIncident }) {
-  const { role, telemetryLogs, submitOrgReply, submitL1Verdict, closeIncident, sendNckci } = useAppStore();
+const eventColumns: Column<TelemetryEvent>[] = [
+  { key: "time", header: "Время", render: (row) => <time>{row.time}</time> },
+  { key: "source", header: "Источник", render: (row) => row.actorLabel },
+  { key: "event", header: "Событие", render: (row) => <code>{row.method} {row.target}</code> },
+  { key: "status", header: "Статус", render: (row) => <Badge tone={row.tone}>{row.status}</Badge> },
+];
+
+function EventStream({ events, incidents }: { events: TelemetryEvent[]; incidents: SocIncident[] }) {
+  const [query, setQuery] = useState("");
+  const orgNames = new Map(incidents.map((incident) => [incident.id, incident.orgName]));
+  const search = query.trim().toLocaleLowerCase("ru");
+  const rows = events.filter((row) =>
+    [row.time, orgNames.get(row.scopeId), row.actorLabel, row.method, row.target, row.status, row.detail]
+      .some((value) => value?.toLocaleLowerCase("ru").includes(search)),
+  );
+
+  return (
+    <Card>
+      <CardHeader title="Поток событий SOC" />
+      <CardBody>
+        <label htmlFor="soc-event-search" style={{ display: "grid", gap: 4 }}>
+          Поиск по событиям
+          <input type="search" id="soc-event-search" name="socEventSearch" className="cs-input"
+            value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>
+      </CardBody>
+      {rows.length ? <DataTable rows={rows} rowKey={(row) => row.id} columns={[
+        eventColumns[0],
+        { key: "org", header: "Организация", render: (row) => orgNames.get(row.scopeId) },
+        ...eventColumns.slice(1),
+        { key: "detail", header: "Подробности", render: (row) => row.detail },
+      ]} /> : <CardBody>Событий не найдено.</CardBody>}
+    </Card>
+  );
+}
+
+function NckciReceipt({ incident }: { incident: SocIncident }) {
+  const { role, sendNckci } = useAppStore();
+  const [receipt, setReceipt] = useState("");
+
+  return (
+    <Card>
+      <CardHeader title="Уведомление НКЦКИ по 187-ФЗ" />
+      <CardBody style={stack}>
+        {incident.nckciReceipt && <div>Зарегистрированная квитанция: <strong>{incident.nckciReceipt}</strong></div>}
+        {role === "l2" ? (
+          <form style={stack} onSubmit={(event) => {
+            event.preventDefault();
+            const reference = receipt.trim();
+            if (reference) sendNckci(incident.id, reference);
+          }}>
+            <label htmlFor="soc-nckci-reference" style={{ display: "grid", gap: 4 }}>
+              Номер квитанции
+              <input id="soc-nckci-reference" name="socNckciReference" className="cs-input" required
+                value={receipt} onChange={(event) => setReceipt(event.target.value)} />
+            </label>
+            <div><Button type="submit" variant="primary" disabled={!receipt.trim() || receipt.trim() === incident.nckciReceipt}>
+              Зарегистрировать квитанцию
+            </Button></div>
+          </form>
+        ) : <div>Квитанцию регистрирует эксперт смены.</div>}
+      </CardBody>
+    </Card>
+  );
+}
+
+function IncidentWorkbench({ incident, events }: { incident: SocIncident; events: TelemetryEvent[] }) {
+  const { role, incidents, closeIncident } = useAppStore();
   const [tab, setTab] = useState("triage");
-  const [messageId, setMessageId] = useState(inc.lastReplyMessageId || "msg-");
-  const [reply, setReply] = useState("");
-  const [replyNote, setReplyNote] = useState("");
-  const [verdict, setVerdict] = useState(inc.l1Verdict);
-  const [receipt, setReceipt] = useState(inc.nckciReceipt);
-  const orgUser = role === "org_admin";
-  const blindMode = inc.aiMode === "blind_no_ai";
-  const showHypothesis = inc.aiMode === "assisted" && !orgUser;
-  const timeline = inc.timeline
-    .filter((entry) => !orgUser || /^\d{2}:\d{2} · (План N2 подписан L2|Ответ ОУ-015 \()/.test(entry))
-    .map((entry) => {
-      const match = /^(\d{2}:\d{2}) · (.*)$/s.exec(entry);
-      return { time: match?.[1], text: (match?.[2] ?? entry).replace(/blind_no_ai/g, "Без ИИ") };
-    })
-    .sort((a, b) => (a.time ?? "99:99").localeCompare(b.time ?? "99:99"));
-  const events = telemetryLogs.filter((event) =>
-    event.scopeType === "incident" && event.scopeId === inc.id &&
-    (!orgUser || (event.actor === "target_app" && event.actorLabel === "Ответ ОУ-015")),
-  );
-  const recentEvents = [...events].sort((a, b) => b.time.localeCompare(a.time)).slice(0, 6);
-  const verified = events.some((event) => event.status === "VERIFIED");
-  const assignments = inc.timeline.filter((entry) =>
-    /^\d{2}:\d{2} · (Передача смены|Смена назначена|assignment_history)/i.test(entry),
-  );
-
-  const items: TabDef[] = [
-    {
-      value: "triage", label: "Триаж и план ОУ", content: (
-        <div style={stack}>
-          {showHypothesis && <Card>
-            <CardHeader title="Гипотеза ИИ" right={<Badge tone="ok">{inc.confidence}</Badge>} />
-            <CardBody>{inc.hypothesis}</CardBody>
-          </Card>}
-          <Card>
-            <CardHeader title="Таймлайн и план ОУ" />
-            <CardBody>
-              {timeline.length ? <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
-                {timeline.map(({ time, text }, index) => <li key={`${time}-${index}`} style={{
-                  display: "grid", gridTemplateColumns: "44px 14px minmax(0, 1fr)", gap: 8,
-                  paddingBlock: 6, alignItems: "baseline",
-                  borderTop: index ? "1px solid var(--border-subtle)" : undefined,
-                }}>
-                  <time style={{ color: "var(--ink-secondary)", fontVariantNumeric: "tabular-nums" }}>{time ?? "-"}</time>
-                  <span aria-hidden="true" style={{ color: "var(--active-nav-ink)" }}>●</span>
-                  <span style={{ overflowWrap: "anywhere" }}>{text}</span>
-                </li>)}
-              </ol> : <p>Записей пока нет.</p>}
-            </CardBody>
-          </Card>
-          {orgUser
-            ? <Card>
-                <CardHeader title="Последние ответы ОУ-015" />
-                <CardBody>
-                  {recentEvents.length ? <ul style={{ margin: 0, paddingInlineStart: 20 }}>
-                    {recentEvents.map((event) => <li key={event.id}><time>{event.time}</time> · {event.target} · {event.status}</li>)}
-                  </ul> : "Ответов пока нет."}
-                </CardBody>
-              </Card>
-            : <IncidentTelemetry events={recentEvents} compact />}
-          {orgUser && <Card>
-            <CardHeader title="Ответ по плану ОУ" />
-            <CardBody>
-              <form style={stack} onSubmit={(event) => {
-                event.preventDefault();
-                if (!messageId.trim() || !reply.trim()) return;
-                const result = submitOrgReply(inc.id, messageId.trim(), reply.trim());
-                setReplyNote(result.note);
-              }}>
-                <label htmlFor="soc-org-message-id">
-                  message_id
-                  <input id="soc-org-message-id" name="socOrgMessageId" className="cs-input" required
-                    value={messageId} onChange={(event) => setMessageId(event.target.value)} />
-                </label>
-                <label htmlFor="soc-org-reply">
-                  Отчет о выполнении плана
-                  <textarea id="soc-org-reply" name="socOrgReply" className="cs-input" rows={3} required
-                    value={reply} onChange={(event) => setReply(event.target.value)} />
-                </label>
-                <Button style={{ justifySelf: "start" }} type="submit" variant="primary"
-                  disabled={!messageId.trim() || !reply.trim()}>Отправить ответ</Button>
-                {replyNote && <div role="status">{replyNote}</div>}
-              </form>
-            </CardBody>
-          </Card>}
-          {role === "l1" && blindMode && <Card>
-            <CardHeader title="Самостоятельный вердикт L1" />
-            <CardBody>
-              <form style={stack} onSubmit={(event) => {
-                event.preventDefault();
-                if (verdict.trim()) submitL1Verdict(inc.id, verdict.trim());
-              }}>
-                <label htmlFor="soc-l1-verdict">
-                  Причина события и действия для ОУ
-                  <textarea id="soc-l1-verdict" name="socL1Verdict" className="cs-input" rows={3} required
-                    value={verdict} onChange={(event) => setVerdict(event.target.value)} />
-                </label>
-                <Button type="submit" variant="primary" style={{ justifySelf: "start" }}
-                  disabled={!verdict.trim()}>Передать вердикт L2</Button>
-              </form>
-            </CardBody>
-          </Card>}
-          {role === "l2" && <Card>
-            <CardBody style={{ ...inline, justifyContent: "space-between" }}>
-              <strong>{inc.closed ? "Проверка завершена" : verified ? "Готово к закрытию" : "Ручная проверка L2"}</strong>
-              <Button variant="primary" disabled={inc.closed} style={{ marginInlineStart: "auto" }}
-                onClick={() => closeIncident(inc.id)}>{inc.closed ? "Инцидент закрыт" : "Закрыть инцидент"}</Button>
-            </CardBody>
-          </Card>}
-        </div>
-      ),
-    },
-    { value: "kuma", label: orgUser ? "Журнал ответов" : "События KUMA и трафик", content: <IncidentTelemetry events={events} /> },
-  ];
-
-  if (role === "l2") {
-    items.push({
-      value: "nckci", label: "НКЦКИ / Аудит смены", content: (
-        <div style={stack}>
-          <Card>
-            <CardHeader title="Уведомление НКЦКИ (187-ФЗ)" />
-            <CardBody>
-              <form style={stack} onSubmit={(event) => {
-                event.preventDefault();
-                if (receipt.trim()) sendNckci(inc.id, receipt.trim());
-              }}>
-                {inc.nckciReceipt && <div>Принятая квитанция <code>{inc.nckciReceipt}</code></div>}
-                <label htmlFor="soc-nckci-receipt">
-                  Квитанция приема (receipt_ref)
-                  <input id="soc-nckci-receipt" name="socNckciReceipt" className="cs-input" required
-                    value={receipt} onChange={(event) => setReceipt(event.target.value)} />
-                </label>
-                <Button type="submit" variant="primary" style={{ justifySelf: "start" }}
-                  disabled={!receipt.trim()}>Зафиксировать квитанцию</Button>
-              </form>
-            </CardBody>
-          </Card>
-          <Card>
-            <CardHeader title="История передач смены" />
-            <CardBody>
-              {assignments.length ? <ul>
-                {assignments.map((entry, index) => <li key={index}>{entry}</li>)}
-              </ul> : "Для этого инцидента нет записей о передаче смены."}
-            </CardBody>
-          </Card>
-        </div>
-      ),
-    });
-  }
+  const incidentEvents = events.filter((event) => event.scopeId === incident.id);
+  const verification = incidentEvents.find((event) => event.actorLabel === "Авто-сверка" && event.tone === "ok");
 
   return (
     <section style={stack}>
-      <PageHeader title={inc.title} meta={
-        <>
-          <Badge>PII: masked</Badge>
-          {!orgUser && <Badge>L2: {inc.l2Minutes}</Badge>}
-          <Badge>MTTR: {inc.mttr}</Badge>
-          {blindMode && !orgUser && <Badge>Без ИИ</Badge>}
-          {inc.closed && <Badge tone="ok">Закрыто L2</Badge>}
-        </>
-      } />
-      <Tabs value={items.some((item) => item.value === tab) ? tab : "triage"} onValueChange={setTab} items={items} />
+      <PageHeader title={incident.title} meta={<Badge>{incident.orgName}</Badge>} />
+      <Tabs value={tab} onValueChange={setTab} items={[
+        {
+          value: "triage", label: "Разбор", content: (
+            <div style={stack}>
+              <Card>
+                <CardHeader title="Гипотеза ИИ" right={<Badge>{incident.confidence}</Badge>} />
+                <CardBody>{incident.hypothesis}</CardBody>
+              </Card>
+              <IncidentTimeline entries={incident.timeline} />
+              <Card>
+                <CardHeader title="Последние события" />
+                {incidentEvents.length ? <DataTable rows={incidentEvents.slice(0, 4)}
+                  rowKey={(row) => row.id} columns={eventColumns} /> : <CardBody>Событий пока нет.</CardBody>}
+              </Card>
+              <footer>
+                <StatusStrip
+                  left={<Badge tone={incident.closed || verification ? "ok" : "neutral"}>
+                    {incident.closed ? "Инцидент закрыт" : verification ? "Автопроверка пройдена" : "Автопроверка ожидается"}
+                  </Badge>}
+                  right={role === "l2" && !incident.closed && (
+                    <Button variant="primary" size="sm" onClick={() => closeIncident(incident.id)}>Закрыть инцидент</Button>
+                  )}
+                />
+              </footer>
+            </div>
+          ),
+        },
+        { value: "logs", label: "Журнал событий", content: <EventStream events={events} incidents={incidents} /> },
+        { value: "nckci", label: "НКЦКИ", content: <NckciReceipt incident={incident} /> },
+      ]} />
     </section>
   );
 }
 
 export function AiSocPage() {
-  const { role, incidents, activeIncidentId, setActiveIncidentId, autoCloseStopped, telemetryLogs } = useAppStore();
-  const orgUser = role === "org_admin";
-  const visibleIncidents = incidents.filter((incident) => !orgUser || incident.orgId === "OU-015");
-  const closedCount = visibleIncidents.filter((incident) => incident.closed).length;
-  const activeIncident = visibleIncidents.find((incident) => incident.id === activeIncidentId) ?? visibleIncidents[0];
+  const { role, incidents, activeIncidentId, setActiveIncidentId, autoCloseStopped, setRoute, telemetryLogs } = useAppStore();
+  const [showClosed, setShowClosed] = useState(false);
+
+  if (role === "org_admin") {
+    const incident = incidents.find((item) => item.orgName === SCHOOL && !item.closed)
+      ?? incidents.find((item) => item.orgName === SCHOOL);
+    return incident ? <SchoolIncident key={incident.id} incident={incident} /> : (
+      <div style={stack}><PageHeader title={SCHOOL} /><Card><CardBody>Инцидентов нет.</CardBody></Card></div>
+    );
+  }
+  if (role !== "l1" && role !== "l2") return null;
+
+  const closedCount = incidents.filter((incident) => incident.closed).length;
+  const queue = incidents.filter((incident) => incident.closed === showClosed);
+  const selected = queue.find((incident) => incident.id === activeIncidentId) ?? queue[0];
+  const events = telemetryLogs.filter((event) => event.scopeType === "incident")
+    .sort((a, b) => b.time.localeCompare(a.time));
 
   return (
     <div style={stack}>
-      {autoCloseStopped && <OperationalStrip tag="STOP-RULE">Автозакрытие инцидентов приостановлено.</OperationalStrip>}
+      {autoCloseStopped && role === "l2" && (
+        <OperationalStrip tag="АУДИТ ИИ" tone="warn"
+          action={<Button size="sm" variant="ghost" onClick={() => setRoute("reports")}>Открыть отчёты</Button>}>
+          Автозакрытие приостановлено до разбора пропуска ИИ.
+        </OperationalStrip>
+      )}
       <div className="cs-soc-split">
-        <nav aria-label="Очередь инцидентов" style={{ ...stack, gap: 6, alignContent: "start" }}>
-          <strong>{orgUser ? "Инциденты ОУ-015" : "Очередь смены N2"}</strong>
-          <div style={inline}>
-            <Badge>Активные: {visibleIncidents.length - closedCount}</Badge>
-            <Badge>Закрытые: {closedCount}</Badge>
+        <nav aria-label="Очередь инцидентов" style={{ ...stack, gap: 8 }}>
+          <strong>Очередь инцидентов</strong>
+          <div style={inline} aria-label="Фильтр по статусу" role="group">
+            <Button size="sm" variant={showClosed ? "secondary" : "primary"}
+              aria-pressed={!showClosed} onClick={() => setShowClosed(false)}>Активные {incidents.length - closedCount}</Button>
+            <Button size="sm" variant={showClosed ? "primary" : "secondary"}
+              aria-pressed={showClosed} onClick={() => setShowClosed(true)}>Закрытые {closedCount}</Button>
           </div>
-          {visibleIncidents.map((incident) => {
-            const selected = incident.id === activeIncident?.id;
-            const incidentEvents = orgUser ? [] : telemetryLogs.filter(
-              (event) => event.scopeType === "incident" && event.scopeId === incident.id,
-            );
-            const priority = incidentEvents.some((event) => event.tone === "crit") ? "crit"
-              : incidentEvents.some((event) => event.tone === "warn") ? "warn" : undefined;
-            return (
-              <button key={incident.id} type="button" aria-pressed={selected}
-                onClick={() => setActiveIncidentId(incident.id)}
-                style={{
-                  padding: "7px 9px",
-                  display: "grid",
-                  gap: 4,
-                  textAlign: "left",
-                  cursor: "pointer",
-                  color: "var(--ink-primary)",
-                  borderRadius: "var(--radius-md)",
-                  border: `1px solid var(${selected ? "--border-strong" : "--border-subtle"})`,
-                  background: selected ? "var(--bg-active-nav)" : "var(--bg-surface)",
-                }}>
-                <strong style={{ display: "flex", gap: 7, alignItems: "center" }}>
-                  {priority && <span role="img" aria-label={priority === "crit" ? "Критические события" : "Есть предупреждения"}
-                    style={{ display: "inline-flex" }}>{priorityDot(`var(--${priority}-dot)`)}</span>}
-                  {incident.title}
-                </strong>
-                <div style={{ fontSize: 12, color: "var(--ink-secondary)" }}>
-                  {incident.shortDesc.replace(/ · blind_no_ai$/, "")}
-                </div>
-                <div style={inline}>
-                  {incident.closed ? <Badge tone="ok">Закрыто</Badge>
-                    : !orgUser && <Badge tone="warn">SLA: {slaRemaining(incident.l2Minutes)}</Badge>}
-                  <Badge>PII: masked</Badge>
-                  {incident.aiMode === "blind_no_ai" && !orgUser && <Badge>Без ИИ</Badge>}
-                </div>
-              </button>
-            );
-          })}
+          {queue.map((incident) => (
+            <button key={incident.id} type="button" aria-pressed={selected?.id === incident.id}
+              onClick={() => setActiveIncidentId(incident.id)}
+              style={{
+                display: "grid", gap: 5, padding: "8px 10px", textAlign: "left", cursor: "pointer",
+                color: "var(--ink-primary)", borderRadius: "var(--radius-md)",
+                border: `1px solid var(${selected?.id === incident.id ? "--border-strong" : "--border-subtle"})`,
+                background: selected?.id === incident.id ? "var(--bg-active-nav)" : "var(--bg-surface)",
+              }}>
+              <span style={{ color: "var(--ink-secondary)", fontSize: 12 }}>{incident.orgName}</span>
+              <strong>{incident.title}</strong>
+              <span style={inline}>
+                <Badge tone={incident.priority === "Высокий" ? "crit" : "warn"}>{incident.priority}</Badge>
+                {!incident.closed && <Badge tone={incident.slaLeftMin <= 5 ? "warn" : "neutral"}>SLA {incident.slaLeftMin} мин</Badge>}
+              </span>
+            </button>
+          ))}
         </nav>
-        {activeIncident
-          ? <IncidentWorkbench key={`${role}:${activeIncident.id}`} inc={activeIncident} />
-          : <p>Инцидентов нет.</p>}
+        {selected ? <IncidentWorkbench key={selected.id} incident={selected} events={events} /> : (
+          <Card><CardBody>{showClosed ? "Закрытых инцидентов пока нет." : "Активных инцидентов нет."}</CardBody></Card>
+        )}
       </div>
     </div>
   );

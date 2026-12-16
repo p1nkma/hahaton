@@ -3,12 +3,10 @@ import {
   Bot,
   ChevronDown,
   ChevronRight,
-  Lock,
   PanelRightClose,
   PanelRightOpen,
   Plus,
   Send,
-  Sparkles,
 } from "lucide-react";
 import { useAppStore } from "../../store/appStore";
 import { Button } from "../atoms/Button";
@@ -25,11 +23,6 @@ export const AgentChatDock: React.FC = () => {
     createChatSession,
     sendChatMessage,
     activeProjectId,
-    projects,
-    activeIncidentId,
-    incidents,
-    runAgentAudit,
-    applyPatchBuild,
     setSandboxTab,
   } = useAppStore();
 
@@ -37,47 +30,6 @@ export const AgentChatDock: React.FC = () => {
   const [openToolId, setOpenToolId] = useState<string | null>(null);
 
   if (!activeChatScopeKey) return null;
-
-  const isLocked = activeChatScopeKey.startsWith("locked:");
-  const activeInc = incidents.find((i) => i.id === activeIncidentId);
-
-  if (isLocked) {
-    return (
-      <aside
-        className="cs-dock-rail"
-        aria-label="Статус ИИ-агента"
-        title={
-          role === "org_admin"
-            ? "ИИ-агент скрыт для представителя ОУ"
-            : `Контрольный режим (${activeInc?.id ?? ""}): подсказки ИИ отключены`
-        }
-      >
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: 10,
-            color: "var(--ink-muted)",
-            padding: "4px 6px",
-          }}
-        >
-          <Lock size={15} />
-          <span
-            style={{
-              writingMode: "vertical-rl",
-              transform: "rotate(180deg)",
-              fontSize: 11,
-              fontWeight: 600,
-              letterSpacing: 0.4,
-            }}
-          >
-            ИИ отключен
-          </span>
-        </div>
-      </aside>
-    );
-  }
 
   if (!dockOpen) {
     return (
@@ -99,17 +51,11 @@ export const AgentChatDock: React.FC = () => {
   const session = scope?.sessions.find((s) => s.id === scope.activeSessionId) ?? scope?.sessions[0];
   const draftKey = `${activeChatScopeKey}:${session?.id ?? "default"}`;
   const currentDraft = drafts[draftKey] ?? "";
-  const activeProj = projects.find((p) => p.id === activeProjectId);
-  const canApplyPatch = role === "partner" && activeProj?.activeVer === "v1.2";
 
   const handleAction = (kind?: string) => {
-    if (kind === "run_audit") runAgentAudit(activeProjectId);
-    else if (kind === "apply_patch") {
-      if (canApplyPatch) applyPatchBuild(activeProjectId);
-      setSandboxTab("patches");
-    } else if (kind === "open_logs") {
+    if (kind === "open_logs") {
       setSandboxTab("logs");
-    } else if (kind === "export_report") {
+    } else if (kind === "open_report") {
       setSandboxTab("report");
     }
   };
@@ -134,7 +80,7 @@ export const AgentChatDock: React.FC = () => {
               <button
                 type="button"
                 className="cs-icon-btn"
-                title="Новый чат в рамках этого объекта"
+                title="Новый чат по этому объекту"
                 aria-label="Новый чат"
                 onClick={() => createChatSession(activeChatScopeKey, `Сессия ${scope.sessions.length + 1}`)}
               >
@@ -153,7 +99,9 @@ export const AgentChatDock: React.FC = () => {
           </div>
         </div>
 
-        <div style={{ fontSize: 12, color: "var(--ink-secondary)", fontWeight: 600 }}>{scope?.scopeLabel}</div>
+        <div style={{ fontSize: 12, color: "var(--ink-secondary)", fontWeight: 600 }}>
+          {scope?.scopeLabel ?? activeProjectId}
+        </div>
 
         {scope && (
           <select
@@ -189,7 +137,11 @@ export const AgentChatDock: React.FC = () => {
                   const opened = openToolId === tc.id;
                   const dotColor = tc.status === "warn" ? "var(--warn-dot)" : "var(--ok-dot)";
                   const targetLabel =
-                    tc.targetTab === "logs" ? "Открыть журнал событий" : tc.targetTab === "patches" ? "К дефектам и патчам" : "Перейти к разделу";
+                    tc.targetTab === "logs"
+                      ? "Открыть логи"
+                      : tc.targetTab === "patches"
+                      ? "Перейти к патчам"
+                      : "Перейти в раздел";
                   return (
                     <div key={tc.id} className="cs-tool-card">
                       <button
@@ -235,7 +187,7 @@ export const AgentChatDock: React.FC = () => {
               </div>
             )}
 
-            {m.actionLabel && (m.actionKind !== "apply_patch" || canApplyPatch) && (
+            {m.actionLabel && (
               <div style={{ marginTop: 8 }}>
                 <Button size="sm" variant="secondary" onClick={() => handleAction(m.actionKind)}>
                   {m.actionLabel}
@@ -247,32 +199,18 @@ export const AgentChatDock: React.FC = () => {
       </div>
 
       <div className="cs-chat-composer">
-        {route === "sandbox" && (
-          <div style={{ display: "flex", gap: 6, alignItems: "center", justifyContent: "space-between" }}>
-            <Button size="sm" variant="primary" onClick={() => runAgentAudit(activeProjectId)}>
-              <Sparkles size={13} />
-              Запустить аудит
-            </Button>
-            {canApplyPatch && (
-              <Button size="sm" variant="secondary" onClick={() => applyPatchBuild(activeProjectId)}>
-                Собрать патч v1.3
-              </Button>
-            )}
-          </div>
-        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             submitPrompt();
           }}
-          style={{ display: "flex", gap: 6, alignItems: "flex-end" }}
+          className="cs-composer-box"
         >
           <textarea
             id="agent-chat-input"
             name="agentChatPrompt"
             rows={2}
-            className="cs-input"
-            style={{ resize: "none", fontSize: 13 }}
+            className="cs-composer-textarea"
             value={currentDraft}
             onChange={(e) => setDrafts((prev) => ({ ...prev, [draftKey]: e.target.value }))}
             onKeyDown={(e) => {
@@ -283,14 +221,20 @@ export const AgentChatDock: React.FC = () => {
             }}
             placeholder={
               route === "sandbox"
-                ? "Спросить по коду или запросить проверку..."
-                : route === "soc"
-                ? "Спросить по событиям инцидента..."
-                : "Задать вопрос тьютору..."
+                ? role === "l1"
+                  ? "Спросить агента по проверке проекта..."
+                  : "Задача ИИ-агенту по проекту..."
+                : "Спросить ИИ по событиям..."
             }
           />
-          <Button type="submit" variant="primary" size="sm" disabled={!currentDraft.trim()} aria-label="Отправить сообщение">
-            <Send size={13} />
+          <Button
+            type="submit"
+            variant="primary"
+            className="cs-composer-send"
+            disabled={!currentDraft.trim()}
+            aria-label="Отправить сообщение"
+          >
+            <Send size={14} />
           </Button>
         </form>
       </div>

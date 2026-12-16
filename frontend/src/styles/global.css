@@ -67,6 +67,15 @@ textarea {
   align-items: center;
 }
 
+.cs-sidebar.collapsed .cs-brand {
+  justify-content: center;
+  padding: 4px 0 10px;
+}
+
+.cs-sidebar.collapsed .cs-brand-left {
+  display: none;
+}
+
 .cs-brand {
   display: flex;
   align-items: center;
@@ -649,6 +658,53 @@ textarea {
   flex-direction: column;
   gap: 8px;
   background: var(--bg-rail);
+}
+
+.cs-composer-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--ui-atoms-heavy-button);
+  border: 1px solid var(--border-medium);
+  background: var(--bg-surface);
+  transition: border-color 120ms ease;
+}
+
+.cs-composer-box:focus-within {
+  border-color: var(--cta-bg);
+}
+
+.cs-composer-textarea {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink-primary);
+  font-size: 13px;
+  line-height: 1.4;
+  resize: none;
+  padding: 4px 2px;
+  outline: none;
+}
+
+.cs-composer-send {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: var(--ui-atoms-little-button);
+  flex-shrink: 0;
+}
+
+.cs-verdict-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .cs-chat-locked {

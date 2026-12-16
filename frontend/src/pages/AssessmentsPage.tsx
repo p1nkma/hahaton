@@ -1,88 +1,176 @@
-import React, { useState } from "react";
-import { Badge, Button, Card, CardBody, CardHeader, DataTable, OperationalStrip, PageHeader, StatusStrip } from "../design-system";
-import { useAppStore } from "../store/appStore";
+import React, { useEffect, useState } from "react";
+import {
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  KpiTile,
+  OperationalStrip,
+  PageHeader,
+} from "../design-system";
+import { type TraineeMember, useAppStore } from "../store/appStore";
 
-const TRAINEES = [
-  { id: "С-027", score: 5, points: [2, 2, 1], rechecked: true },
-  { id: "С-019", score: 6, points: [2, 2, 2], rechecked: false },
-  { id: "С-031", score: 4, points: [1, 2, 1], rechecked: false },
-];
-
-const CRITERIA = [
-  "Разбор инцидента без подсказок ИИ",
-  "Проверка изоляции данных и требований 152-ФЗ",
-  "Полнота отчета и обоснование исправления",
-];
+function readinessTone(readiness: TraineeMember["readiness"]): "ok" | "warn" | "neutral" {
+  if (readiness === "Рекомендован к найму") return "ok";
+  if (readiness === "Требует ревью") return "warn";
+  return "neutral";
+}
 
 export const AssessmentsPage: React.FC = () => {
-  const { role, scosExported, exportScos } = useAppStore();
-  const [selected, setSelected] = useState(TRAINEES[0]);
+  const { role, team, updateTeamNote } = useAppStore();
+  const [selectedId, setSelectedId] = useState<string>(() => team[0]?.id ?? "");
 
-  if (role !== "curator" && role !== "l2") return null;
+  const selected = team.find((m) => m.id === selectedId) ?? team[0];
+  const [readiness, setReadiness] = useState<TraineeMember["readiness"]>(
+    selected?.readiness ?? "Набирает опыт"
+  );
+  const [note, setNote] = useState<string>(selected?.mentorNote ?? "");
 
-  const isExported = (id: string) => id === "С-019" || (id === "С-027" && scosExported);
-  const canExport = role === "curator" && selected.score >= 5 && selected.rechecked && !isExported(selected.id);
-  const rubric = CRITERIA.map((criterion, index) => ({ criterion, points: selected.points[index] }));
+  useEffect(() => {
+    if (!selected) return;
+    setReadiness(selected.readiness);
+    setNote(selected.mentorNote);
+  }, [selected?.id, selected?.readiness, selected?.mentorNote]);
+
+  if (role !== "l2") {
+    return (
+      <OperationalStrip tag="RBAC 403" tone="crit">
+        Раздел «Команда практики» доступен только эксперту-наставнику.
+      </OperationalStrip>
+    );
+  }
+
+  const readyCount = team.filter((m) => m.readiness === "Рекомендован к найму").length;
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selected) return;
+    updateTeamNote(selected.id, readiness, note);
+  };
 
   return (
     <>
       <PageHeader
-        title="Аттестация и ГИС СЦОС"
-        actions={
-          <Button variant="primary" disabled={!canExport} onClick={canExport ? exportScos : undefined}>
-            Зачесть и выгрузить в ГИС СЦОС
-          </Button>
+        title="Команда практики · Стажеры"
+        meta={
+          <>
+            <Badge tone="mono">Стажеров в смене: {team.length}</Badge>
+            <Badge tone="ok">Рекомендованы к найму: {readyCount}</Badge>
+          </>
         }
       />
-      <OperationalStrip tag="BLIND-NO-AI" tone="info">
-        ИИ-чат отключен для объективной проверки.
-      </OperationalStrip>
+
       <div className="cs-split-master">
-        <aside aria-label="Стажеры смены N2" style={{ display: "grid", gap: 8 }}>
-          <strong>Стажеры смены N2</strong>
-          {TRAINEES.map((trainee) => (
-            <Button
-              key={trainee.id}
-              aria-pressed={selected.id === trainee.id}
-              onClick={() => setSelected(trainee)}
-              style={{
-                justifyContent: "space-between",
-                background: selected.id === trainee.id ? "var(--bg-active-nav)" : undefined,
-              }}
-            >
-              <strong>{trainee.id}</strong>
-              <span>{trainee.score}/6</span>
-              {isExported(trainee.id) && <Badge>Выгружено</Badge>}
-              {trainee.score < 5 && <Badge tone="warn">Пересдача</Badge>}
-            </Button>
-          ))}
+        <aside aria-label="Стажеры на практике" style={{ display: "grid", gap: 8 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)" }}>
+            Состав смены
+          </div>
+          {team.map((member) => {
+            const isSelected = selected?.id === member.id;
+            return (
+              <Button
+                key={member.id}
+                aria-pressed={isSelected}
+                onClick={() => setSelectedId(member.id)}
+                style={{
+                  minHeight: 44,
+                  height: "auto",
+                  padding: "10px 12px",
+                  flexDirection: "column",
+                  alignItems: "flex-start",
+                  gap: 6,
+                  textAlign: "left",
+                  background: isSelected ? "var(--bg-active-nav)" : undefined,
+                  borderColor: isSelected ? "var(--cta-bg)" : undefined,
+                }}
+              >
+                <div style={{ display: "flex", flexDirection: "column", gap: 2, width: "100%" }}>
+                  <strong>{member.name}</strong>
+                  <span style={{ fontSize: 12, color: "var(--ink-secondary)", fontWeight: 400 }}>
+                    {member.group}
+                  </span>
+                </div>
+                <Badge tone={readinessTone(member.readiness)}>{member.readiness}</Badge>
+              </Button>
+            );
+          })}
         </aside>
-        <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
-          <Card>
-            <CardHeader title={`Рубрика стажера ${selected.id}`} right={<strong>{selected.score}/6</strong>} />
-            <DataTable
-              rows={rubric}
-              rowKey={(row) => row.criterion}
-              columns={[
-                { key: "criterion", header: "Критерий", render: (row) => row.criterion },
-                { key: "score", header: "Балл", render: (row) => `${row.points}/2` },
-                {
-                  key: "verdict",
-                  header: "Вердикт",
-                  render: (row) => row.points === 2 ? "Выполнен" : <Badge tone="warn">Замечание</Badge>,
-                },
-              ]}
-            />
-          </Card>
-          <Card>
-            <CardHeader title="Слепая перепроверка L2-2 (выборка 20%)" />
-            <CardBody>
-              {selected.rechecked ? "L2-2 подтвердил оценку С-027: 5/6." : "Для выбранной работы результат L2-2 не указан."}
-              {" "}Порог зачета - 5/6.
-            </CardBody>
-          </Card>
-          <StatusStrip left={<span><strong>Бюджет L2:</strong> 16 из 20 мин в неделю на стажера</span>} />
-        </div>
+
+        {selected && (
+          <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
+            <Card>
+              <CardHeader
+                title={
+                  <span>
+                    {selected.name} ·{" "}
+                    <span style={{ color: "var(--ink-secondary)", fontWeight: 500 }}>
+                      {selected.group}
+                    </span>
+                  </span>
+                }
+                right={<Badge tone={readinessTone(selected.readiness)}>{selected.readiness}</Badge>}
+              />
+              <CardBody style={{ display: "grid", gap: 12 }}>
+                <div style={{ fontSize: 13 }}>
+                  <span style={{ color: "var(--ink-secondary)" }}>Активный проект: </span>
+                  <strong>{selected.activeProject}</strong>
+                </div>
+                <div className="cs-grid-2">
+                  <KpiTile value={String(selected.closedSoc)} label="Закрытых кейсов SOC" />
+                  <KpiTile value={String(selected.verifiedBugs)} label="Подтвержденных багов" />
+                </div>
+              </CardBody>
+            </Card>
+
+            <Card>
+              <CardHeader title="Отзыв наставника" />
+              <CardBody>
+                <form onSubmit={handleSave} style={{ display: "grid", gap: 12 }}>
+                  <div style={{ display: "grid", gap: 6 }}>
+                    <label htmlFor="team-readiness" style={{ fontSize: 12.5, fontWeight: 600 }}>
+                      Готовность к реальным проектам и найму
+                    </label>
+                    <select
+                      id="team-readiness"
+                      name="teamReadiness"
+                      className="cs-input"
+                      style={{ minHeight: 44 }}
+                      value={readiness}
+                      onChange={(e) => setReadiness(e.target.value as TraineeMember["readiness"])}
+                    >
+                      <option value="Рекомендован к найму">Рекомендован к найму</option>
+                      <option value="Набирает опыт">Набирает опыт</option>
+                      <option value="Требует ревью">Требует ревью</option>
+                    </select>
+                  </div>
+
+                  <div style={{ display: "grid", gap: 6 }}>
+                    <label htmlFor="team-note" style={{ fontSize: 12.5, fontWeight: 600 }}>
+                      Заметка наставника по итогам смены
+                    </label>
+                    <textarea
+                      id="team-note"
+                      name="teamNote"
+                      className="cs-input"
+                      rows={4}
+                      style={{ resize: "vertical", minHeight: 96 }}
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      placeholder="Опишите сильные стороны стажера и зоны роста..."
+                    />
+                  </div>
+
+                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                    <Button type="submit" variant="primary" style={{ minHeight: 44 }}>
+                      Сохранить отзыв наставника
+                    </Button>
+                  </div>
+                </form>
+              </CardBody>
+            </Card>
+          </div>
+        )}
       </div>
     </>
   );

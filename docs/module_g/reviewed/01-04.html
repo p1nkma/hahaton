@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<title>01-04 · Модуль Г Документирование · КиберЩит-55</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 16mm 14mm 16mm 18mm;
+    @top-left {
+      content: "КиберЩит-55 · Модуль Г «Документирование»";
+      font-family: "Golos Text", "Liberation Sans", sans-serif;
+      font-size: 8.5pt;
+      color: #626d80;
+    }
+    @top-right {
+      content: "Команда № 01 · Омск, 2026";
+      font-family: "Golos Text", "Liberation Sans", sans-serif;
+      font-size: 8.5pt;
+      color: #626d80;
+    }
+    @bottom-left {
+      content: "Чемпионат «iТИгры 2026» · Цифровая трансформация · Файл: 01-04.pdf";
+      font-family: "Golos Text", "Liberation Sans", sans-serif;
+      font-size: 8.5pt;
+      color: #626d80;
+    }
+    @bottom-right {
+      content: "Стр. " counter(page) " из " counter(pages);
+      font-family: "Golos Text", "Liberation Sans", sans-serif;
+      font-size: 8.5pt;
+      color: #4e5768;
+      font-weight: 600;
+    }
+  }
+  @page :first {
+    @top-left { content: none; }
+    @top-right { content: none; }
+    @bottom-left { content: none; }
+    @bottom-right { content: none; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: "Golos Text", "Ubuntu", "Liberation Sans", Arial, sans-serif;
+    font-size: 9.6pt;
+    line-height: 1.44;
+    color: #181c24;
+    font-variant-numeric: tabular-nums;
+  }
+  code, .mono {
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+    font-size: 8.6pt;
+    background: #f2f4f8;
+    padding: 1px 4px;
+    border-radius: 3px;
+    color: #181c24;
+  }
+  h1, h2, h3, h4 {
+    color: #11151d;
+    margin: 0 0 6px;
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+  p { margin: 0 0 7px; }
+  ul, ol { margin: 0 0 8px 18px; padding: 0; }
+  li { margin-bottom: 3px; }
+  .page-break { page-break-before: always; break-before: page; }
+
+  /* Cover */
+  .cover {
+    height: 254mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border: 1px solid #cfd6e3;
+    border-radius: 10px;
+    padding: 11mm 13mm;
+    background: #ffffff;
+  }
+  .cover-top-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 8.8pt;
+    color: #4e5768;
+    border-bottom: 1.5px solid #1d6ce0;
+    padding-bottom: 6px;
+    margin-bottom: 12px;
+    font-weight: 600;
+  }
+  .gost-stamp {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin: 8px 0 14px;
+    font-size: 8.8pt;
+  }
+  .stamp-box {
+    border: 1px solid #cfd6e3;
+    border-radius: 6px;
+    padding: 8px 11px;
+    background: #f8f9fc;
+  }
+  .cover-title {
+    font-size: 20pt;
+    font-weight: 800;
+    line-height: 1.16;
+    letter-spacing: -0.3px;
+    margin: 8px 0 6px;
+    color: #11151d;
+  }
+  .cover-subtitle {
+    font-size: 10.6pt;
+    font-weight: 500;
+    color: #4e5768;
+    margin-bottom: 12px;
+  }
+  .cover-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin: 10px 0;
+  }
+  .kpi-box {
+    border: 1px solid #cfd6e3;
+    border-radius: 6px;
+    padding: 7px 9px;
+    background: #f8f9fc;
+  }
+  .kpi-val {
+    font-size: 10.8pt;
+    font-weight: 800;
+    color: #1558bd;
+  }
+  .kpi-lbl {
+    font-size: 7.8pt;
+    color: #525b6c;
+    margin-top: 2px;
+  }
+  .toc-box {
+    border: 1px solid #cfd6e3;
+    border-radius: 6px;
+    padding: 9px 12px;
+    background: #ffffff;
+    margin-top: 8px;
+  }
+  .toc-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 14px;
+    padding: 4px 0;
+    border-bottom: 1px dashed #e4e8f0;
+    font-size: 8.9pt;
+  }
+  .toc-row span:last-child {
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-weight: 700;
+    color: #1558bd;
+  }
+  .toc-row:last-child { border-bottom: none; }
+  .cover-footer {
+    border-top: 1px solid #cfd6e3;
+    padding-top: 10px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 9pt;
+    color: #4e5768;
+    font-weight: 600;
+  }
+
+  /* Section Headers */
+  .part-banner {
+    background: #181c24;
+    color: #ffffff;
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin-bottom: 12px;
+    page-break-after: avoid;
+  }
+  .part-banner small {
+    display: block;
+    font-size: 8pt;
+    color: #9aa3b2;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+  .part-banner h2 {
+    color: #ffffff;
+    font-size: 13.5pt;
+    margin: 0;
+  }
+  h3.sec {
+    font-size: 11pt;
+    font-weight: 700;
+    color: #1558bd;
+    border-bottom: 1px solid #e4e8f0;
+    padding-bottom: 3px;
+    margin: 12px 0 7px;
+  }
+  h4.subsec {
+    font-size: 9.8pt;
+    font-weight: 700;
+    color: #181c24;
+    margin: 9px 0 4px;
+  }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 6px 0 11px;
+    font-size: 8.6pt;
+    line-height: 1.35;
+  }
+  th, td {
+    border: 1px solid #cfd6e3;
+    padding: 5px 7px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: #eef1f6;
+    color: #181c24;
+    font-weight: 700;
+  }
+  tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .callout {
+    border: 1px solid #cfd6e3;
+    border-left: 3px solid #1d6ce0;
+    background: #f8f9fc;
+    border-radius: 5px;
+    padding: 8px 11px;
+    margin: 7px 0 10px;
+    font-size: 9pt;
+    page-break-inside: avoid;
+  }
+  .badge-pass {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #e6f4ee;
+    color: #176045;
+    font-weight: 700;
+    font-size: 8pt;
+    border: 1px solid #b8dfcd;
+  }
+  .badge-tag {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #eef1f6;
+    color: #181c24;
+    font-weight: 700;
+    font-size: 8pt;
+    font-family: "JetBrains Mono", monospace;
+  }
+  .code-block {
+    background: #f6f8fb;
+    border: 1px solid #cfd6e3;
+    border-radius: 5px;
+    padding: 7px 10px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 8pt;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    margin: 5px 0 9px;
+    page-break-inside: avoid;
+  }
+</style>
+</head>
+<body>
+
+<!-- СТРАНИЦА 1: ТИТУЛЬНЫЙ ЛИСТ И СОДЕРЖАНИЕ (ГОСТ 19.104-78) -->
+<section class="cover">
+  <div>
+    <div class="cover-top-meta">
+      <span>ЧЕМПИОНАТ ЦИФРОВЫХ ПРОФЕССИЙ И НАВЫКОВ «iТИгры 2026»</span>
+      <span>КОМПЕТЕНЦИЯ «ЦИФРОВАЯ ТРАНСФОРМАЦИЯ» · МОДУЛЬ Г</span>
+    </div>
+
+    <div class="gost-stamp">
+      <div class="stamp-box">
+        <strong>СОГЛАСОВАНО</strong><br/>
+        Лидер и команда № 01<br/>
+        Проект «КиберЩит-55»<br/>
+        <em>«____» декабря 2026 г.</em>
+      </div>
+      <div class="stamp-box">
+        <strong>УТВЕРЖДАЮ</strong><br/>
+        Главный эксперт компетенции<br/>
+        «Цифровая трансформация»<br/>
+        <em>«____» декабря 2026 г.</em>
+      </div>
+    </div>
+
+    <div class="cover-title">КИБЕРЩИТ-55<br/>КОМПЛЕКТ ПРОГРАММНОЙ И ПОЛЬЗОВАТЕЛЬСКОЙ ДОКУМЕНТАЦИИ</div>
+    <div class="cover-subtitle">
+      Техническое задание на разработку МДО (ГОСТ 19.201-78), Программа и методика испытаний (ГОСТ 19.301-79)
+      и Инструкция пользователя с нормативно-правовыми требованиями для регионального AI-SOC и полигона «OmCTF-Sandbox»
+    </div>
+
+    <div class="cover-kpis">
+      <div class="kpi-box">
+        <div class="kpi-val">ГОСТ 19.201-78</div>
+        <div class="kpi-lbl">ТЗ на МДО (разделы 1-8)</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-val">15 тест-кейсов</div>
+        <div class="kpi-lbl">ПМИ: T01-T10 + T11-T15</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-val">7 подсистем M1-M7</div>
+        <div class="kpi-lbl">23 таблицы 3НФ PostgreSQL</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-val">9 НПА и стандартов</div>
+        <div class="kpi-lbl">ОТ, ТБ, экология, 152/187-ФЗ</div>
+      </div>
+    </div>
+
+    <div class="toc-box">
+      <div style="font-weight:700; margin-bottom:6px; font-size:9.8pt;">СОСТАВ ДОКУМЕНТА И ПРЕЕМСТВЕННОСТЬ С МОДУЛЯМИ А, Б, В</div>
+      <div class="toc-row"><span><strong>Раздел 0.</strong> Матрица сквозной согласованности с Модулями А (01. Модуль А.pdf), Б (01-02.pdf) и В (01.03.pdf)</span><span>Часть 0</span></div>
+      <div class="toc-row"><span><strong>Часть I.</strong> Техническое задание на разработку МДО «КиберЩит-55» (в соответствии с ГОСТ 19.201-78)</span><span>Разд. 1-8</span></div>
+      <div class="toc-row"><span><strong>Часть II.</strong> Программа и методика испытаний (ПМИ по ГОСТ 19.301-79) с набором тест-кейсов T01-T15</span><span>Разд. 1-6</span></div>
+      <div class="toc-row"><span><strong>Часть III.</strong> Инструкция пользователя: установка, настройка, эксплуатация по ролям, F.A.Q. и требования НПА</span><span>Разд. 1-6</span></div>
+    </div>
+
+    <div class="callout" style="margin-top:12px;">
+      <strong>Рабочая редакция от 16.12.2026.</strong> Ролевая модель и названия форм сверены с модулем В. Доступны клиентский прототип и отдельная схема PostgreSQL. В ПМИ приведены ожидаемые результаты для будущей приемки, без заявления о прохождении серверных тестов.</div>
+  </div>
+
+  <div class="cover-footer">
+    <span>Исполнитель: Команда № 01</span>
+    <span>г. Омск · 16 декабря 2026 г.</span>
+    <span>Файл сдачи: 01-04.pdf</span>
+  </div>
+</section>
+
+<!-- РАЗДЕЛ 0: ТРАССИРОВКА -->
+<div class="page-break"></div>
+<div class="part-banner">
+  <small>КОНТРОЛЬ СОГЛАСОВАННОСТИ ОТЧЕТОВ</small>
+  <h2>0. Сквозная трассировка проектных решений (Модуль А -> Модуль Б -> Модуль В -> Модуль Г)</h2>
+</div>
+
+<p>Документация Модуля Г опирается без противоречий на зафиксированные ранее границы пилота (Волна 1: 3 ОУ, 20 стажеров, 2 наставника L2; Волна 2: 15 ОУ, 60 студентов в 3 сменах) и целевой масштаб Омской области к 2028-2030 гг.</p>
+
+<table>
+  <thead>
+    <tr>
+      <th style="width:16%;">Сквозной объект</th>
+      <th style="width:26%;">Модуль А / Б (01-02.pdf)</th>
+      <th style="width:30%;">Модуль В (01.03.pdf)</th>
+      <th style="width:28%;">Реализация в Модуле Г (01-04.pdf)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Мониторинг и SOC (M1, M2, M6)</strong></td>
+      <td>Процессы A1, A3, A4; цели З1 (MTTR 48ч -&gt; 16ч), З2 (-65% фишинг-кликов), З5 (отсев фона &gt;= 85%).</td>
+      <td>Компоненты KUMA / адаптер Wazuh, коллектор M1 + Canary, режим <span class="mono">blind_no_ai</span>, экран <span class="mono">Э4</span> и <span class="mono">Э7</span>, таблицы <span class="mono">incident</span>, <span class="mono">plan_reply</span>, <span class="mono">event_review</span>.</td>
+      <td>ТЗ разд. 4.1-4.5 (требования к mTLS, маскированию PII и message_id); ПМИ кейсы <span class="mono">T01-T05, T14</span>; Инструкция для L1, L2 и Админа ОУ.</td>
+    </tr>
+    <tr>
+      <td><strong>Полигон и паспорта (M3, M4, M5)</strong></td>
+      <td>Процесс A2 и цель З3 (&gt;= 120 краш-тестов и &gt;= 90 «КиберПаспортов» в год; допуск по DNS TXT).</td>
+      <td>KVM/Podman, Dependency-Track, Semgrep, Promptfoo, Zero-to-Fix, экраны <span class="mono">Э1-Э3</span>, таблицы <span class="mono">admission</span>, <span class="mono">version</span>, <span class="mono">finding</span>, <span class="mono">passport</span>.</td>
+      <td>ТЗ разд. 4.1, 4.8 (изоляция от ЛВС ОУ, <span class="mono">SHA-256</span>); ПМИ <span class="mono">T07, T08, T11, T15</span>; Инструкция подключения цели, чата с ИИ-агентом, логов и диффов.</td>
+    </tr>
+    <tr>
+      <td><strong>Кадры, зачет и МСП (M7, Junior)</strong></td>
+      <td>Цели З4 (&gt;= 250 стажеров/год, нагрузка L2 &lt;= 20 мин/нед), З6 (&gt;= 40 подписок МСП к 2030 г.), режим 152-ФЗ.</td>
+      <td>Экраны <span class="mono">Э5-Э6</span>, тренажер <span class="mono">OmCTF Junior</span>, рубрика 0-6 без ИИ, таблицы <span class="mono">assessment</span>, <span class="mono">practice {xor}</span>, <span class="mono">consent</span>, <span class="mono">partner_task</span>.</td>
+      <td>ТЗ разд. 4.1, 6; ПМИ <span class="mono">T06, T09, T10, T12, T13</span>; Инструкция по отзыву согласия 152-ФЗ, СЦОС, NDA МСП и регламенты ОТ/экологии/права.</td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- ЧАСТЬ I: ТЕХНИЧЕСКОЕ ЗАДАНИЕ ПО ГОСТ 19.201-78 -->
+<div class="part-banner">
+  <small>ЧАСТЬ I · ДОКУМЕНТ ЕСПД</small>
+  <h2>ТЕХНИЧЕСКОЕ ЗАДАНИЕ НА РАЗРАБОТКУ МИНИМАЛЬНОГО ДЕМОНСТРАЦИОННОГО ОБРАЗЦА (МДО «КИБЕРЩИТ-55») В СООТВЕТСТВИИ С ГОСТ 19.201-78</h2>
+</div>
+
+<h3 class="sec">1. Введение</h3>
+<p><strong>1.1. Наименование программы:</strong> информационная система мониторинга защищенности образовательных организаций, полигона тестирования проектов и практической подготовки ИБ-кадров «КиберЩит-55» (краткое наименование - МДО «КиберЩит-55»).</p>
+<p><strong>1.2. Область применения:</strong> образовательные организации общего, среднего профессионального и высшего образования Омской области (пилот Волна 1-2: 3-15 ОУ; масштаб: 150+ организаций), студенческие смены ОмГТУ («Топ-ИТ»), ОмГУ и кампуса «Школа 21», школьники трека «OmCTF Junior», а также региональные компании МСП - заказчики закрытого аудита безопасности и подбора стажеров.</p>
+<p><strong>1.3. Краткая характеристика объекта автоматизации:</strong> МДО «КиберЩит-55» автоматизирует полный цикл обнаружения и расследования инцидентов ИБ без передачи необезличенных ПДн (AI-SOC), изолированный аудит веб-сервисов, API, криптографии и LLM-ботов (OmCTF-Sandbox) с ручным пентестом и выпуском «КиберПаспорта», антифишинг-тренинги и безбумажную аттестацию стажеров в режиме отключения подсказок ИИ (<span class="mono">blind_no_ai</span>).</p>
+
+<h3 class="sec">2. Основания для разработки</h3>
+<ul>
+  <li>Стратегия социально-экономического развития Омской области до 2030 г. и Стратегия цифровой трансформации Омской области до 2030 г. (рост доли ИТ-преступлений до 58,2%, дефицит ИБ-кадров в ОУ - 0 штатных ставок).</li>
+  <li>Федеральный закон от 26.07.2017 N 187-ФЗ «О безопасности критической информационной инфраструктуры РФ», Указ Президента РФ от 01.05.2022 N 250, Постановление Правительства РФ от 14.11.2026 N 1522 и Приказ ФСТЭК России N 117.</li>
+  <li>Федеральный закон от 27.07.2006 N 152-ФЗ «О персональных данных» и от 27.07.2006 N 149-ФЗ «Об информации, информационных технологиях и о защите информации».</li>
+  <li>Конкурсное задание чемпионата «iТИгры 2026» (компетенция «Цифровая трансформация»), Модули А, Б, В и Г, выполненные Командой № 01 (<span class="mono">01. Модуль А.pdf</span>, <span class="mono">01-02.pdf</span>, <span class="mono">01.03.pdf</span>).</li>
+</ul>
+
+<h3 class="sec">3. Назначение разработки</h3>
+<p><strong>3.1. Функциональное назначение:</strong> создание единой суверенной программной среды, объединяющей учебный полигон практического ИБ-образования и операционный центр мониторинга бюджетных организаций без использования зарубежных облачных ИИ-сервисов.</p>
+<p><strong>3.2. Эксплуатационное назначение и измеримые цели:</strong></p>
+<ul>
+  <li>снижение среднего времени реагирования на инциденты ИБ (MTTR) в подключенных ОУ с 48 часов до 16 часов (при не более 24 часов в Волне 1);</li>
+  <li>сокращение доли кликов сотрудников ОУ по учебным фишинг-рассылкам на 65% при целевом охвате 2FA 100% (91% - пример на Э7);</li>
+  <li>отсев не менее 85% фоновых событий ИИ-фильтром при обязательном стоп-правиле (<span class="mono">event_review</span>) при критическом пропуске;</li>
+  <li>проведение не менее 120 краш-тестов и выдача не менее 90 «КиберПаспортов» в год (к 2028 г.) при нормировании нагрузки наставника L2 до 15 мин на инцидент и 20 мин в неделю на стажера.</li>
+</ul>
+
+<h3 class="sec">4. Требования к программе или программному изделию</h3>
+
+<h4 class="subsec">4.1. Требования к функциональным характеристикам</h4>
+<p>МДО строится из семи логических подсистем (<span class="mono">M1-M7</span>), ролевой модели с жестким серверным RBAC (9 кодов ролей БД и 6 профилей интерфейса) и единого портала рабочей среды («Workbench» со сворачиваемой навигацией и контекстным ИИ-агентом):</p>
+
+<table>
+  <thead>
+    <tr>
+      <th style="width:16%;">Подсистема / Экраны</th>
+      <th style="width:48%;">Обязательные функции и бизнес-правила</th>
+      <th style="width:18%;">Роли доступа (RBAC)</th>
+      <th style="width:18%;">Ключевые таблицы БД</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>M1. Коллектор и Canary</strong><br/><span class="mono">Агент ОУ / DMZ</span></td>
+      <td>Сбор событий безопасности на узле ОУ, локальное маскирование ПДн (ФИО, логинов, сырых IP) до отправки в ЦОД по mTLS, контроль ловушек Canary (ложные тревоги &lt;= 1%), локальная буферизация при обрыве канала связи в сельских ОУ.</td>
+      <td><span class="mono">org_admin</span> (настройка узла ОУ), <span class="mono">l2</span></td>
+      <td><span class="mono">organization</span>, <span class="mono">incident</span> (external_ref per org_id)</td>
+    </tr>
+    <tr>
+      <td><strong>M2. AI-SOC и НКЦКИ</strong><br/><span class="mono">Э4-А / Э4-Б</span></td>
+      <td>Прием и корреляция алертов SIEM (KUMA / адаптер Wazuh), вывод плотного потока сырых событий в окне триажа, гипотеза ИИ с оценкой уверенности, принудительный режим отключения ИИ-подсказок и ИИ-чата (<span class="mono">blind_no_ai</span>) для экзаменационных тикетов, подписание плана ОУ наставником L2, прием отчетов ОУ с дедупликацией по <span class="mono">message_id</span>, оформление квитанций в НКЦКИ (187-ФЗ).</td>
+      <td><span class="mono">l2</span>, <span class="mono">l1</span>, <span class="mono">org_admin</span> (строго свой <span class="mono">org_id</span>, без ИИ-чата)</td>
+      <td><span class="mono">incident</span>, <span class="mono">action_plan</span>, <span class="mono">plan_reply</span>, <span class="mono">verification</span>, <span class="mono">notification</span>, <span class="mono">assignment_history</span></td>
+    </tr>
+    <tr>
+      <td><strong>M3-M5. Полигон и Биржа</strong><br/><span class="mono">Э1-Э3</span></td>
+      <td>Подключение проекта (URL, Docker, Git, внешний коннектор) строго после проверки <span class="mono">DNS TXT</span> (<span class="mono">admission</span>); работа в чате с ИИ-агентом в рамках контекста выбранного проекта; единый журнал логов (объединяющий пробы ИИ-агента M3-M5 и ручные запросы пентестера); встроенная Diff-студия патчей (SBOM Dependency-Track, Semgrep, Promptfoo, Zero-to-Fix); пересчет <span class="mono">SHA-256</span> при каждой новой сборке (<span class="mono">v1.2 -&gt; v1.3</span>); биржа ручного пентеста с ограничением &lt;= 2 активных броней по 24 ч; подпись «КиберПаспорта» строго наставником L2.</td>
+      <td><span class="mono">partner</span> (загрузка, патч, отчеты, NDA), <span class="mono">l1</span> (биржа, ручной PoC), <span class="mono">l2</span> (ревью, подпись паспорта)</td>
+      <td><span class="mono">project</span>, <span class="mono">admission</span>, <span class="mono">version</span>, <span class="mono">run</span>, <span class="mono">finding</span>, <span class="mono">peer_review</span>, <span class="mono">passport</span></td>
+    </tr>
+    <tr>
+      <td><strong>M6. Антифишинг-32 и Отчеты</strong><br/><span class="mono">Э7</span></td>
+      <td>Учет сопоставимых когорт учебных фишинг-рассылок и охвата 2FA без ФИО сотрудников (<span class="mono">campaign</span>), аудит качества отсева фона ИИ-фильтром (<span class="mono">event_review n=150</span>) с автоматическим стоп-краном автозакрытия при 1 критическом пропуске до перепроверки L2, экспорт обезличенных сводок JSON.</td>
+      <td><span class="mono">l2</span> (снятие стоп-крана), <span class="mono">curator</span> (аудит read-only), <span class="mono">org_admin</span> (1 экран 2FA своего ОУ)</td>
+      <td><span class="mono">campaign</span>, <span class="mono">event_review</span>, <span class="mono">notification</span></td>
+    </tr>
+    <tr>
+      <td><strong>M7 и Тренажер Junior</strong><br/><span class="mono">Э5-А / Э5-Б / Э6</span></td>
+      <td>Изолированная лаборатория школьника <span class="mono">OmCTF Junior</span> (SQLi/API стенд и сократический ИИ-тьютор с запретом выдачи флага); ведомость аттестации стажеров без ИИ по рубрике 0-6 с обязательной слепой перепроверкой 20% работ (<span class="mono">L2-2</span>) и выгрузкой в ГИС СЦОС при балле &gt;= 5/6; личное портфолио стажера <span class="mono">L1</span> с учетом вклада <span class="mono">practice {xor}</span> (ровно 1 основание: либо AI-SOC, либо Полигон) и управлением согласиями 152-ФЗ; витрина кандидатов и заказы NDA для партнеров МСП.</td>
+      <td><span class="mono">junior</span> (только <span class="mono">/junior</span>), <span class="mono">l1</span> (свое портфолио и 152-ФЗ), <span class="mono">curator</span> + <span class="mono">l2</span> (ведомость), <span class="mono">partner</span> (витрина МСП)</td>
+      <td><span class="mono">assessment</span>, <span class="mono">practice</span>, <span class="mono">consent</span>, <span class="mono">partner_task</span>, <span class="mono">membership</span></td>
+    </tr>
+  </tbody>
+</table>
+
+<h4 class="subsec">4.2. Требования к надежности</h4>
+<ul>
+  <li><strong>Показатели живучести:</strong> допустимое время восстановления после отказа узла (<span class="mono">RTO</span>) - не более 4 часов; допустимая точка потери данных (<span class="mono">RPO</span>) - не более 1 часа (обеспечивается журналом предзаписи WAL PostgreSQL 16 и ежечасными снимками индекса SIEM/S3).</li>
+  <li><strong>Устойчивость к сбоям каналов:</strong> при потере интернет-соединения коллектор M1 в сельских школах буферизует события локально; при повторных сетевых доставках ответов ОУ серверная обработка опирается на уникальность ключа <span class="mono">plan_reply.message_id</span>.</li>
+  <li><strong>Безопасность пересборки (T07/T08):</strong> отзыв прав <span class="mono">admission</span> блокирует старт сканирования; публикация новой версии исходников аннулирует статус готовности и не переносит ранее выданный «КиберПаспорт» на неизмененный или новый хеш <span class="mono">SHA-256</span>.</li>
+</ul>
+
+<h4 class="subsec">4.3. Условия эксплуатации</h4>
+<p>Серверное ядро размещается в защищенном сегменте ЦОД ОмГТУ с последующим переносом на ЦОД СНЦ ВВОД (температура 18-24 °C, влажность 40-60%, ИБП). Режим функционирования ядра SOC - круглосуточный (24/7), дежурства студенческих смен - по утвержденному расписанию с автоматическим истечением прав доступа <span class="mono">membership.valid_until</span>. Пользовательская работа ведется через веб-браузер без установки локального клиентского ПО на АРМ.</p>
+
+<h4 class="subsec">4.4. Требования к составу и параметрам технических средств</h4>
+<table>
+  <thead>
+    <tr>
+      <th style="width:24%;">Узел инфраструктуры</th>
+      <th style="width:36%;">Вычислительная конфигурация (минимум)</th>
+      <th style="width:40%;">Назначение и сетевая изоляция</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Шлюзы DMZ и Веб-портал</strong></td>
+      <td>2 ВМ по 4 vCPU, 8 ГБ ОЗУ, SSD 50 ГБ.</td>
+      <td>WAF, терминация TLS 1.3, API-шлюз, RBAC, шлюз карантина файлов (SHA-256).</td>
+    </tr>
+    <tr>
+      <td><strong>SIEM (KUMA / Wazuh) и БД</strong></td>
+      <td>2 узла по 8 vCPU, 32 ГБ ОЗУ; индекс SIEM 120 ГБ -&gt; 1,01 ТБ; PostgreSQL 16 (50 ГБ) + S3 (100 ГБ).</td>
+      <td>Хранение обезличенных событий, 23 таблицы транзакционного ядра 3НФ, архивы SBOM/патчей.</td>
+    </tr>
+    <tr>
+      <td><strong>Узел локального ИИ</strong></td>
+      <td>1 выделенный сервер: 8 vCPU, 32 ГБ ОЗУ, GPU 16 ГБ VRAM (квантованная 7B LLM).</td>
+      <td>Триаж алертов Blue-агента, генератор патчей Zero-to-Fix, ИИ-агент Полигона; <strong>исходящий доступ в интернет запрещен</strong>.</td>
+    </tr>
+    <tr>
+      <td><strong>Контур Полигона (Sandbox)</strong></td>
+      <td>2 узла KVM / Rootless Podman по 4 vCPU, 8 ГБ ОЗУ.</td>
+      <td>Запуск проверяемых контейнеров/веб-целей, Dependency-Track, Semgrep, Promptfoo; маршрут в ЛВС ОУ отсутствует.</td>
+    </tr>
+    <tr>
+      <td><strong>АРМ пользователя / ОУ</strong></td>
+      <td>2-ядерный CPU &gt;= 2 ГГц, 4 ГБ ОЗУ, монитор &gt;= 1366x768, ОС РЕД ОС / Astra Linux / Alt Linux / Windows.</td>
+      <td>Веб-браузер с поддержкой TLS 1.3; для ОУ дополнительно узел коллектора M1 (1 vCPU, 1 ГБ ОЗУ).</td>
+    </tr>
+  </tbody>
+</table>
+
+<h4 class="subsec">4.5. Требования к информационной и программной совместимости</h4>
+<ul>
+  <li><strong>Отечественный программный стек:</strong> ОС серверов - Astra Linux Server / РЕД ОС; СУБД - PostgreSQL 16; SIEM - Kaspersky KUMA 1.5/1.6 (с унифицированным адаптером M1-M2 для открытого Wazuh на академическом стенде); анализаторы - OWASP Dependency-Track, Semgrep, Promptfoo.</li>
+  <li><strong>Внешние интерфейсы обмена:</strong> mTLS + JSON/gRPC от коллектора M1; HTTPS + 2FA для веб-портала; регламентная выгрузка карточек КИИ в НКЦКИ (187-ФЗ) с фиксацией квитанции; экспорт верифицированных оценок в ГИС СЦОС (код компетенции и подтвержденный зачет при согласии субъекта, без журналов ОУ).</li>
+</ul>
+
+<h4 class="subsec">4.6. Требования к маркировке и упаковке</h4>
+<p>В соответствии с ГОСТ 19.201-78 и характером веб-платформы поставка программного изделия на физическом носителе не требуется. Маркировка и целостность электронной поставки обеспечиваются версионированным релизным пакетом (архив/контейнеры OCI) с манифестом контрольных сумм <span class="mono">SHA-256</span> и файлом лицензий используемых компонентов.</p>
+
+<h4 class="subsec">4.7. Требования к транспортированию и хранению</h4><p>Передавать электронный пакет по защищенному каналу со сверкой SHA-256. Хранить в закрытом репозитории в течение срока поддержки версии. Условия складирования физических носителей не применяются.</p><h4 class="subsec">4.8. Специальные требования</h4>
+<ul>
+  <li>Запрет передачи реальных ФИО, СНИЛС, адресов и необезличенных журналов учащихся/сотрудников ОУ в ядро AI-SOC и учебные витрины (маскирование на стороне M1).</li>
+  <li>Исключение доступа ролей <span class="mono">partner</span>, <span class="mono">junior</span> и <span class="mono">curator</span> к сырой телеметрии ОУ; изоляция каждого ОУ по тенанту <span class="mono">org_id</span>.</li>
+  <li>Запрет на ручное включение подсказок ИИ стажером на контрольных тикетах (серверный флаг <span class="mono">ai_mode='blind_no_ai'</span> блокирует генерацию и выдачу чата на уровне API).</li>
+</ul>
+
+<h3 class="sec">5. Требования к программной документации</h3>
+<p>В состав обязательной программной документации по ЕСПД входят: Техническое задание (ГОСТ 19.201-78), Программа и методика испытаний (ГОСТ 19.301-79), Инструкция пользователя / Руководство оператора (включая установку, настройку, F.A.Q. и нормативные ограничения), а также логическая модель БД (ERD) и спецификация API/RBAC.</p>
+
+<h3 class="sec">6. Технико-экономические показатели</h3>
+<ul>
+  <li>Замещение дефицитных ставок ИБ в бюджетных ОУ: 0 руб. капитальных затрат со стороны сельских школ за счет облачного тонкого доступа к региональному центру ОмГТУ.</li>
+  <li>Ограничение трудозатрат дефицитных наставников L2 до 15 мин на инцидент и 20 мин в неделю на одного стажера за счет ИИ-фильтрации (&gt;= 85% фонового шума) и пакетной слепой перепроверки (20% выборки).</li>
+  <li>Устойчивая модель коммерциализации после пилота: платные/льготные подписки компаний МСП (цель &gt;= 40 подписок к 2030 г.) на закрытый ИИ- и ручной пентест цифровых продуктов и доступ к верифицированному кадровому резерву (с согласия 152-ФЗ).</li>
+</ul>
+
+<h3 class="sec">7. Стадии и этапы разработки</h3>
+<table>
+  <thead>
+    <tr>
+      <th style="width:16%;">Этап</th>
+      <th style="width:22%;">Срок / Рамки</th>
+      <th style="width:62%;">Содержание работ и выходной результат</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>1. Аналитика и проектирование</strong></td><td>Модули А, Б, В (выполнено)</td><td>Анализ регионального контекста, PEST/SWOT, модели IDEF0/BPMN, UML 2.5.1, схема БД из 23 таблиц 3НФ, дизайн-система и спецификация UI.</td></tr>
+    <tr><td><strong>2. Документирование</strong></td><td>Модуль Г (текущий этап)</td><td>Выпуск ТЗ (ГОСТ 19.201-78), ПМИ (T01-T15) и Инструкции пользователя с нормативной базой (<span class="mono">01-04.pdf</span>).</td></tr>
+    <tr><td><strong>3. Разработка МДО</strong></td><td>Модуль Д (спринт 3 ч)</td><td>Реализация локального REST API + SQLite/Postgres ядра, коннектора и анализатора Полигона, экранов Workbench, автопрогон тестов T01-T15.</td></tr>
+    <tr><td><strong>4. Пилот Волна 1 и 2</strong></td><td>2026-2027 гг.</td><td>Запуск на 3 ОУ (20 стажеров, A/B-замер без ИИ), проверка нагрузки L2 и масштабирование на 15 ОУ (60 стажеров).</td></tr>
+    <tr><td><strong>5. Промышленный масштаб</strong></td><td>2028-2030 гг.</td><td>Перенос на ЦОД СНЦ ВВОД (&gt;= 1 ПФЛОПС), охват 150+ организаций области, запуск платных подписок МСП и экспорт опыта в СФО.</td></tr>
+  </tbody>
+</table>
+
+<h3 class="sec">8. Порядок контроля и приемки</h3>
+<p>Приемка МДО осуществляется в три ступени: (1) автоматизированные приемочные испытания по тест-кейсам ПМИ <span class="mono">T01-T15</span> на синтетическом датасете (<span class="mono">40 событий + 5 заявок</span>); (2) аудит клиентского интерфейса (отсутствие ошибок консоли, контраст &gt;= 4,5:1, корректная работа всех 6 профилей интерфейса); (3) опытная эксплуатация Волны 1 с фиксацией A/B-среза в режиме <span class="mono">blind_no_ai</span> (критерий приемки: пропуски крит. событий и ложные тревоги ниже контрольной группы, нагрузка L2 &lt;= 20 мин/нед).</p>
+
+<!-- ЧАСТЬ II: ПМИ -->
+<div class="page-break"></div>
+<div class="part-banner">
+  <small>ЧАСТЬ II · ПРОГРАММА И МЕТОДИКА ИСПЫТАНИЙ (ГОСТ 19.301-79)</small>
+  <h2>ПРОГРАММА И МЕТОДИКА ИСПЫТАНИЙ МДО «КИБЕРЩИТ-55»</h2>
+</div>
+
+<h3 class="sec">1. Объект испытаний</h3>
+<p><strong>Объект испытаний:</strong> программный комплекс МДО «КиберЩит-55» (веб-портал React/TypeScript, API-сервер оркестрации и RBAC, БД из 23 таблиц 3НФ, локальный коннектор/сканер полигона, адаптер телеметрии SIEM).</p>
+<h3 class="sec">2. Цель испытаний</h3><p> подтвердить соответствие реализованных функций, прав доступа, алгоритмов проверки версий/паспортов, защиты ПДн и эргономики требованиям ТЗ (Часть I), моделям Модуля В (<span class="mono">01.03.pdf</span>) и допустимость допуска системы к пилотной эксплуатации Волны 1.</p>
+
+<h3 class="sec">3. Требования к программе</h3>
+<p>Проверке подлежат: мультитенантная изоляция ОУ; идемпотентность входящих сообщений; стоп-правило контроля ИИ; ролевой жизненный цикл смен и допусков; блокировка подсказок ИИ в аттестации; криптографическая привязка версий полигона по <span class="mono">SHA-256</span>; взаимоисключающий учет практики (<span class="mono">{xor}</span>); мгновенный отзыв согласий 152-ФЗ; безопасность школьной песочницы. </p><h3 class="sec">4. Требования к программной документации</h3><p>Комплект документации проверяется на наличие ТЗ по ГОСТ 19.201-78, ПМИ и Инструкции пользователя.</p>
+
+<h3 class="sec">5. Средства и порядок испытаний</h3>
+<ul>
+  <li><strong>Стендовые средства:</strong> стенд с СУБД PostgreSQL 16 / SQLite, синтетический набор данных Волны 1 (<span class="mono">n=40</span> событий ОУ, <span class="mono">n=150</span> событий <span class="mono">event_review</span>, 5 проектных заявок Полигона включая <span class="mono">П-028</span> и <span class="mono">К-014</span>), 6 тестовых профилей RBAC, автоматизированный тест-раннер и браузер с DevTools.</li>
+  <li><strong>Порядок проведения:</strong> (1) загрузка чистого seed-состояния; (2) пошаговое исполнение кейсов <span class="mono">T01-T15</span> с фиксацией HTTP-кодов, записей БД и поведения UI; (3) мутационный прогон (намеренное нарушение инвариантов для подтверждения срабатывания защиты); (4) оформление протокола испытаний.</li>
+</ul>
+
+<h3 class="sec">6. Методы испытаний и необходимый/достаточный набор тест-кейсов (T01-T15)</h3>
+<table>
+  <thead>
+    <tr>
+      <th style="width:7%;">ID</th>
+      <th style="width:21%;">Контур и цель проверки</th>
+      <th style="width:24%;">Предусловия и входные данные</th>
+      <th style="width:25%;">Шаги испытания (метод)</th>
+      <th style="width:23%;">Ожидаемый результат и критерий</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>T01</strong></td>
+      <td>Изоляция тенантов ОУ (<span class="mono">org_id</span>)</td>
+      <td>Школы <span class="mono">ОУ-01</span> и <span class="mono">ОУ-05</span>; обе прислали сигнал с одинаковым внешним ID <span class="mono">EXT-104</span>.</td>
+      <td>1. Импортировать оба сигнала через M1.<br/>2. Войти под <span class="mono">org_admin</span> ОУ-01.</td>
+      <td>В БД созданы 2 независимых дела (<span class="mono">UNIQUE(org_id, external_ref)</span>); админ ОУ-01 не видит дело ОУ-05.</td>
+    </tr>
+    <tr>
+      <td><strong>T02</strong></td>
+      <td>Идемпотентность ответа ОУ (<span class="mono">message_id</span>)</td>
+      <td>Инцидент <span class="mono">И-1042</span> в статусе ожидания ОУ; подписанный План N2.</td>
+      <td>1. Отправить POST-ответ ОУ с <span class="mono">message_id="msg-89f2a"</span>.<br/>2. Повторить тот же запрос при сетевом ретрае.</td>
+      <td>Повторный запрос отклонен/поглощен как дубль по уникальному <span class="mono">message_id</span>; таймлайн и <span class="mono">MTTR</span> не искажаются.</td>
+    </tr>
+    <tr>
+      <td><strong>T03</strong></td>
+      <td>Стоп-кран ИИ и маяки Canary</td>
+      <td>Выборка <span class="mono">event_review</span> (30 фоновых, 7 инцидентов, 2 Canary, 1 критический пропуск).</td>
+      <td>1. Прогнать автоклассификацию ИИ.<br/>2. Открыть <span class="mono">AI-SOC</span> и <span class="mono">Отчеты</span> под ролями <span class="mono">l2</span> и <span class="mono">curator</span>.<br/>3. Перепроверить пропуск под <span class="mono">l2</span>.</td>
+      <td>Отсев фона &gt;= 85%, но наличие 1 критического пропуска включает плашку <span class="mono">STOP-RULE</span>; снять блок может только <span class="mono">l2</span>.</td>
+    </tr>
+    <tr>
+      <td><strong>T04</strong></td>
+      <td>Передача смены между стажерами</td>
+      <td>Инцидент <span class="mono">И-1042</span> в работе у Смены 1; наступает 14:00 (Смена 2).</td>
+      <td>1. Завершить смену 1 в <span class="mono">assignment_history</span>.<br/>2. Попытаться отредактировать дело со старого аккаунта Смены 1.</td>
+      <td>Запись <span class="mono">ended_at</span> проставлена, стажер Смены 1 получает отказ в редактировании; история прошлых решений сохранена.</td>
+    </tr>
+    <tr>
+      <td><strong>T05</strong></td>
+      <td>Блокировка просроченной смены</td>
+      <td>Учетная запись <span class="mono">l1</span> с истекшим сроком допуска <span class="mono">valid_until &lt; now()</span>.</td>
+      <td>1. Включить смену или симуляцию T05.<br/>2. Попытаться закрыть/передать тикет или добавить PoC.</td>
+      <td>Серверный RBAC middleware возвращает код <span class="mono">403 Forbidden</span>; мутация БД заблокирована.</td>
+    </tr>
+    <tr>
+      <td><strong>T06</strong></td>
+      <td>Экзаменационный режим <span class="mono">blind_no_ai</span> и зачет</td>
+      <td>Тикет <span class="mono">И-1049 (У-004)</span> с <span class="mono">ai_mode='blind_no_ai'</span>; стажер <span class="mono">С-027</span>.</td>
+      <td>1. Открыть <span class="mono">И-1049</span> под <span class="mono">l1</span>.<br/>2. Проверить API-ответ и правый ИИ-чат.<br/>3. Выставить 5/6 и перепроверку L2-2, нажать экспорт СЦОС под <span class="mono">curator</span>.</td>
+      <td>Гипотеза ИИ и чат физически не приходят с сервера и заблокированы в UI; экспорт СЦОС разрешен строго при <span class="mono">&gt;= 5/6</span> и отметке L2-2.</td>
+    </tr>
+    <tr>
+      <td><strong>T07</strong></td>
+      <td>Отзыв допуска полигона (<span class="mono">admission</span>)</td>
+      <td>Проект <span class="mono">П-028</span> после прогона <span class="mono">v1.2</span>; статус прав изменен на <span class="mono">revoked</span>.</td>
+      <td>1. Попытаться запустить аудит <span class="mono">v1.3</span> при отозванном допуске.<br/>2. Повторно подтвердить <span class="mono">DNS TXT</span>.</td>
+      <td>Запуск агентов M3-M5 отклоняется до восстановления записи <span class="mono">admission</span>.</td>
+    </tr>
+    <tr>
+      <td><strong>T08</strong></td>
+      <td>Привязка «КиберПаспорта» к <span class="mono">SHA-256</span></td>
+      <td>Чистая сборка <span class="mono">v1.3 (ПР-095)</span> с 0 крит. дефектов и паспортом <span class="mono">КП-031</span>; автор грузит <span class="mono">v1.4</span>.</td>
+      <td>1. Подписать <span class="mono">КП-031</span> под ролью <span class="mono">l2</span>.<br/>2. Загрузить измененный код <span class="mono">v1.4</span> с новым <span class="mono">SHA-256</span>.</td>
+      <td>Паспорт <span class="mono">КП-031</span> остается привязанным строго к <span class="mono">run_id</span> сборки <span class="mono">v1.3</span>; для <span class="mono">v1.4</span> статус паспорта отсутствует.</td>
+    </tr>
+    <tr>
+      <td><strong>T09</strong></td>
+      <td>Целостность учета практики (<span class="mono">practice {xor}</span>)</td>
+      <td>Запись практики студента <span class="mono">С-027</span>.</td>
+      <td>1. Попытаться вставить строку в <span class="mono">practice</span> с заполненными сразу <span class="mono">incident_id</span> и <span class="mono">run_id</span>.<br/>2. Вставить по 1 ключу раздельно.</td>
+      <td>БД отклоняет двойную привязку (<span class="mono">CHECK constraint</span>); принимаются только раздельные записи AI-SOC и Полигона.</td>
+    </tr>
+    <tr>
+      <td><strong>T10</strong></td>
+      <td>Мгновенный отзыв согласия 152-ФЗ</td>
+      <td>Стажер <span class="mono">С-027</span> в витрине <span class="mono">Партнера Р-04</span>; активный зачет 5/6.</td>
+      <td>1. Под <span class="mono">l1</span> нажать отзыв согласия в Портфолио (<span class="mono">revoked_at</span>).<br/>2. Переключиться в кабинет <span class="mono">partner</span> и <span class="mono">curator</span>.</td>
+      <td>Профиль <span class="mono">С-027</span> мгновенно исчезает с витрины МСП без раскрытия идентификатора, но учебный зачет в <span class="mono">assessment</span> сохранен.</td>
+    </tr>
+    <tr>
+      <td><strong>T11</strong></td>
+      <td>Запрет неавторизованного скана URL</td>
+      <td>Внешний домен без DNS TXT-записи верификации в системе.</td>
+      <td>1. Ввести произвольный домен во вкладке подключения Полигона.<br/>2. Запустить скан без подтвержденного токена.</td>
+      <td>Внешнее сканирование не стартует, фиксируется отказ политики White-Hat и требование проверки прав.</td>
+    </tr>
+    <tr>
+      <td><strong>T12</strong></td>
+      <td>Изоляция стенда <span class="mono">OmCTF Junior</span></td>
+      <td>Учетная запись школьника <span class="mono">junior</span>, Кейс N4 (SQLi).</td>
+      <td>Ввести guest, выполнить учебный запрос. Проверить пустое поле и изоляцию журнала.</td><td>Для guest отображается учебный ответ. Для пустого значения кнопка недоступна. Данные ОУ отсутствуют.</td>
+    </tr>
+    <tr>
+      <td><strong>T13</strong></td>
+      <td>Разграничение RBAC ведомости оценок</td>
+      <td>Активная сессия стажера <span class="mono">l1 (С-027)</span>.</td>
+      <td>1. Проверить пункты левой навигации.<br/>2. Выполнить прямой запрос к <span class="mono">GET /assessments</span>.</td>
+      <td>Раздел <span class="mono">Аттестация</span> отсутствует у <span class="mono">l1</span> (виден только собственный итог в Портфолио); API возвращает <span class="mono">403</span>.</td>
+    </tr>
+    <tr>
+      <td><strong>T14</strong></td>
+      <td>Буферизация M1 и отказ внешнего стенда</td>
+      <td>Имитация недоступности порта внешней цели (<span class="mono">:4010</span>) и разрыва связи M1.</td>
+      <td>1. Переключить стенд в режим внешнего URL при выключенном сервере.<br/>2. Проверить экран Полигона и консоль ошибок.</td>
+      <td>Вместо пустого сломанного фрейма отображается управляемая карточка диагностики и повтора; 0 необработанных ошибок в консоли.</td>
+    </tr>
+    <tr>
+      <td><strong>T15</strong></td>
+      <td>Сквозной цикл патча и журнала Полигона</td>
+      <td>Проект <span class="mono">П-028 (v1.2)</span>, роли <span class="mono">l1</span>, <span class="mono">partner</span>, <span class="mono">l2</span>.</td>
+      <td>1. Провести ручную пробу на стенде (<span class="mono">l1</span>).<br/>2. Применить патч <span class="mono">diff #42 -&gt; v1.3</span> (<span class="mono">partner</span>).<br/>3. Подписать паспорт <span class="mono">КП-031</span> (<span class="mono">l2</span>).</td>
+      <td>Оба действия (агента и человека) видны в едином потоке логов; новая сборка пересчитывает <span class="mono">SHA-256</span> и открывает подпись для <span class="mono">l2</span>.</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <strong>Критерий приемки по итогам ПМИ:</strong> изделие допускается к опытной эксплуатации Волны 1 при получении статуса <span class="mono">PASS</span> по всем 15 тест-кейсам (<span class="mono">15/15</span>) без единой критической уязвимости в веб-шлюзе, отсутствии утечек ПДн и подтверждении прохождения мутационных проверок <span class="mono">T01-T10</span>.
+</div>
+
+<h4 class="subsec">6.1. Форма протокола приемо-сдаточных испытаний (ЕСПД)</h4>
+<table>
+  <thead>
+    <tr>
+      <th style="width:18%;">Параметр протокола</th>
+      <th style="width:82%;">Фиксируемое значение на испытаниях</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Объект и сборка</strong></td><td>МДО «КиберЩит-55», версия стенда / контрольный хеш <span class="mono">SHA-256</span> релиза.</td></tr>
+    <tr><td><strong>Среда проверки</strong></td><td>ОС сервера (Astra Linux / РЕД ОС), БД PostgreSQL 16 (23 таблицы), браузер, синтетический набор Волны 1 (<span class="mono">n=40</span> событий ОУ, <span class="mono">n=150</span> выборок <span class="mono">event_review</span>).</td></tr>
+    <tr><td><strong>Итоги по кейсам</strong></td><td>Фактические результаты прогонов <span class="mono">T01-T15</span> (<span class="mono">PASS/FAIL</span>), замеренный контраст UI (&gt;= 4,5:1), 0 ошибок консоли/сети, нагрузка L2 (&lt;= 15 мин/дело).</td></tr>
+    <tr><td><strong>Заключение комиссии</strong></td><td>Допуск к пилоту Волны 1 (3 ОУ, 20 стажеров), дата и подписи Лидера команды № 01, наставника L2 и Главного эксперта.</td></tr>
+  </tbody>
+</table>
+
+<!-- ЧАСТЬ III: ИНСТРУКЦИЯ ПОЛЬЗОВАТЕЛЯ -->
+<div class="page-break"></div>
+<div class="part-banner">
+  <small>ЧАСТЬ III · ИНСТРУКЦИЯ ПОЛЬЗОВАТЕЛЯ И НОРМАТИВНЫЕ ТРЕБОВАНИЯ</small>
+  <h2>ИНСТРУКЦИЯ ПОЛЬЗОВАТЕЛЯ МДО «КИБЕРЩИТ-55»</h2>
+</div>
+
+<h3 class="sec">1. Назначение и архитектура рабочего места пользователя</h3>
+<p>Интерфейс МДО «КиберЩит-55» построен по схеме рабочей среды («Workbench»): сворачиваемая левая панель контуров роли (горячая клавиша <span class="mono">Ctrl+B</span>), центральная зона телеметрии и инструментов, и правая док-панель контекстного ИИ-агента с историей сессий по выбранному проекту или инциденту. Смена темы оформления (<span class="mono">Light Slate</span> / <span class="mono">Graphite Dark</span>) и переключение роли (в демонстрационном режиме) доступны по нажатию на профиль в левом нижнем углу.</p>
+
+<h3 class="sec">2. Установка, настройка и требования к развертыванию</h3>
+<h4 class="subsec">2.1. Рабочее место конечного пользователя (ОУ, стажер, наставник, МСП, куратор, школьник)</h4>
+<ul>
+  <li><strong>Установка не требуется:</strong> все функции доступны через веб-портал по протоколу HTTPS (TLS 1.3).</li>
+  <li><strong>Системные требования к АРМ:</strong> ОС РЕД ОС / Astra Linux / Alt Linux / Windows 10+; актуальный браузер (Яндекс Браузер, Chromium, Firefox); разрешение экрана от 1366x768 (поддерживается также мобильный обзор 390px); устойчивый канал связи от 2 Мбит/с.</li>
+  <li><strong>Первый вход и 2FA:</strong> пользователь авторизуется по логину и временному коду 2FA (TOTP/ЕПГУ-контур вуза). Для роли <span class="mono">l1</span> и <span class="mono">l2</span> дополнительно проверяется активность текущей смены (<span class="mono">valid_until</span>).</li>
+</ul>
+
+<h4 class="subsec">2.2. Установка и настройка коллектора M1 на стороне ОУ (для системного администратора)</h4>
+<ol>
+  <li>Получить индивидуальный <span class="mono">tenant_code</span> (например, <span class="mono">OU-015</span>) и клиентский сертификат <span class="mono">mTLS</span> от дежурного наставника L2 центра.</li>
+  <li>Развернуть сервис коллектора M1 на сервере или шлюзе школы (под управлением РЕД ОС / Astra Linux через systemd-пакет или Rootless Podman).</li>
+  <li>Прописать в конфигурации локальный шлюз маскирования ПДн (обязательное хеширование имен учетных записей и обрезка персональных идентификаторов до отправки в DMZ ОмГТУ), включить маяк ловушки <span class="mono">Canary</span>.</li>
+  <li>Проверить по статусной строке портала переход узла в состояние <span class="mono">Online</span> и успешную доставку тестового события без ПДн.</li>
+</ol>
+
+<h4 class="subsec">2.3. Настройка подключения внешнего проекта в Полигоне (для Партнера / Автора)</h4>
+<ol>
+  <li>Во вкладке <strong>«Полигон -&gt; Стенд / Приложение»</strong> указать URL тестового контура (или выбрать Git/Docker-стенд).</li>
+  <li>Скопировать сгенерированную уникальную строку токена и добавить ее в TXT-запись DNS домена (для подтверждения прав собственности).</li>
+  <li>После появления статуса <span class="mono">DNS TXT: OK</span> можно запускать ИИ-аудит и ручное тестирование.</li>
+</ol>
+
+<h3 class="sec">3. Руководство по эксплуатации всех функций (по ролям)</h3>
+<table>
+  <thead>
+    <tr>
+      <th style="width:18%;">Роль в системе</th>
+      <th style="width:22%;">Доступные разделы</th>
+      <th style="width:60%;">Порядок выполнения основных операций</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Стажер L1</strong></td>
+      <td><span class="mono">AI-SOC</span>, <span class="mono">Полигон</span>, <span class="mono">Биржа</span>, <span class="mono">Портфолио и зачет</span></td>
+      <td>1. В <strong>AI-SOC</strong> разбирает очередь смен: при режиме <span class="mono">assisted</span> анализирует логи KUMA и подсказки ИИ, передавая дело L2; при <span class="mono">Без ИИ</span> (экзамен) выносит вердикт самостоятельно.<br/>2. На <strong>Бирже</strong> бронирует до 2 слотов (на 24ч), переходит в <strong>Полигон</strong>, тестирует стенд вручную (все клики/запросы пишутся в «Логи и трафик») и прикладывает PoC.<br/>3. В <strong>Портфолио</strong> контролирует свои записи практики, личный зачетный балл и в 1 клик выдает или отзывает согласие 152-ФЗ для МСП.</td>
+    </tr>
+    <tr>
+      <td><strong>Наставник L2</strong></td>
+      <td><span class="mono">AI-SOC</span>, <span class="mono">Полигон</span>, <span class="mono">Биржа</span>, <span class="mono">Аттестация</span>, <span class="mono">Отчеты и ИИ</span></td>
+      <td>1. Проверяет триаж L1, утверждает план для ОУ, сверяет восстановление (таймер SLA), закрывает дело или оформляет уведомление в НКЦКИ (187-ФЗ).<br/>2. При срабатывании <span class="mono">STOP-RULE</span> перепроверяет пропущенное событие во вкладке MLOps и снимает блокировку автозакрытия.<br/>3. В <strong>Полигоне</strong> подписывает «КиберПаспорт» <span class="mono">КП-031</span> для чистой сборки с 0 критических дефектов.<br/>4. В <strong>Аттестации</strong> проводит слепую перепроверку 20% работ (<span class="mono">L2-2</span>).</td>
+    </tr>
+    <tr>
+      <td><strong>Партнер (Автор / МСП)</strong></td>
+      <td><span class="mono">Полигон</span>, <span class="mono">Витрина и заказы МСП</span></td>
+      <td>1. Подключает собственный сервис в <strong>Полигоне</strong>, запускает чат-аудит ИИ-агентами M3-M5, просматривает журнал и скачивает отчет.<br/>2. Во вкладке «Патчи и дефекты» изучает <span class="mono">diff</span> и применяет исправление с пересчетом <span class="mono">SHA-256</span> (<span class="mono">v1.2 -&gt; v1.3</span>).<br/>3. В разделе <strong>МСП</strong> создает закрытые NDA-заказы (автоматически попадают в Полигон) и приглашает кандидатов из витрины (при отзыве 152-ФЗ профиль скрывается сразу).</td>
+    </tr>
+    <tr>
+      <td><strong>Представитель ОУ</strong></td>
+      <td><span class="mono">Инциденты ОУ-015</span>, <span class="mono">Кибергигиена и 2FA</span></td>
+      <td>1. Видит инциденты строго своего учреждения и утвержденный L2 план мероприятий (без доступа к чужим ОУ и ИИ-чату).<br/>2. После выполнения мер отправляет подтверждение с идентификатором <span class="mono">message_id</span>.<br/>3. Контролирует агрегированную статистику охвата 2FA и кликабельности по учениям на отдельной странице отчетов.</td>
+    </tr>
+    <tr>
+      <td><strong>Куратор ОмГТУ / MLOps</strong></td>
+      <td><span class="mono">Аттестация и СЦОС</span>, <span class="mono">Отчеты и MLOps</span></td>
+      <td>1. Оценивает учебную группу по рубрике 0-6, проверяет наличие перепроверки L2-2 и выгружает зачеты (&gt;= 5/6) в ГИС СЦОС.<br/>2. Отслеживает региональные KPI, процент отсева шума ИИ и реестр уведомлений 187-ФЗ без просмотра ПДн; экспортирует обезличенную JSON-сводку.</td>
+    </tr>
+    <tr>
+      <td><strong>Школьник Junior</strong></td>
+      <td><span class="mono">Тренажер Junior</span></td>
+      <td>Выбирает учебный кейс (N1-N5), вводит тестовые запросы к изолированному SQLite-стенду и общается с ИИ-тьютором в правой панели для разбора механики уязвимости без утечки флага.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3 class="sec">4. Часто задаваемые вопросы (F.A.Q.) и устранение неполадок</h3>
+<table>
+  <thead>
+    <tr>
+      <th style="width:32%;">Вопрос / Симптом сбоя</th>
+      <th style="width:68%;">Причина и порядок действий пользователя</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>На тикете <span class="mono">И-1049</span> пропал правый чат с ИИ-агентом и гипотеза ИИ. Это сбой?</td>
+      <td>Нет, это штатная работа режима контроля <span class="mono">blind_no_ai</span> (экзаменационное задание без подсказок). Опирайтесь на вкладку «События KUMA и трафик» и отправьте самостоятельный вердикт наставнику L2.</td>
+    </tr>
+    <tr>
+      <td>Появилась отметка <span class="mono">STOP-RULE</span>: автозакрытие инцидентов остановлено.</td>
+      <td>В выборке аудита качества (<span class="mono">event_review</span>) выявлен критический пропуск фильтра ИИ. Дежурному L2 необходимо перейти в «Отчеты и ИИ -&gt; Аудит ИИ», разобрать пропуск вручную и подтвердить снятие стоп-крана.</td>
+    </tr>
+    <tr>
+      <td>Система выдает ошибку <span class="mono">403</span> при закрытии дела или загрузке PoC стажером.</td>
+      <td>Истек срок действия вашей учебной смены (<span class="mono">membership.valid_until</span>) или смена уже передана следующей группе. Обратитесь к наставнику L2 для продления токена смены.</td>
+    </tr>
+    <tr>
+      <td>Не удается запустить сканирование внешнего URL в Полигоне.</td>
+      <td>Не подтверждено владение доменом через запись <span class="mono">DNS TXT</span>. Проверьте публикацию TXT-токена у DNS-провайдера (обновление кеша занимает 5-15 минут).</td>
+    </tr>
+    <tr>
+      <td>Кандидат пропал из витрины работодателя МСП прямо во время подбора.</td>
+      <td>Кандидат отозвал согласие на обработку и передачу данных согласно ст. 9 152-ФЗ. Дальнейший просмотр его профиля технически заблокирован.</td>
+    </tr>
+    <tr>
+      <td>Почему после загрузки исправленного кода пропал ранее выданный «КиберПаспорт»?</td>
+      <td>Паспорт криптографически привязан к хешу <span class="mono">SHA-256</span> конкретной версии (например, <span class="mono">v1.3</span>). Новая версия (<span class="mono">v1.4</span>) должна пройти повторный автопрогон и подтверждение L2.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3 class="sec">5. Ограничения и требования действующих нормативных документов</h3>
+
+<h4 class="subsec">5.1. Охрана труда и техника безопасности (ТК РФ, СанПиН, СП, ПП РФ N 2464)</h4>
+<ul>
+  <li><strong>Нормативная база:</strong> Трудовой кодекс РФ (разд. X «Охрана труда»), Санитарные правила и нормы <strong>СанПиН 1.2.3685-21</strong>, Санитарные правила <strong>СП 2.2.4285-26</strong>, Постановление Правительства РФ от 24.12.2021 <strong>N 2464</strong> (порядок обучения по охране труда и проверки знаний требований ОТ), Правила по охране труда при эксплуатации электроустановок (Приказ Минтруда N 903н).</li>
+  <li><strong>Эргономика и режим труда за ПЭВМ:</strong> расстояние от глаз оператора/стажера до экрана монитора - 600-700 мм; уровень искусственной освещенности рабочего стола - 300-500 лк без бликов на матрице; температура в помещении - 20-25 °C при относительной влажности 40-60%. При круглосуточных сменах AI-SOC и работе в Полигоне обязательны регламентированные перерывы по 10-15 минут каждые 1,5-2 часа работы за ПЭВМ (гимнастика для глаз и смена позы).</li>
+  <li><strong>Электробезопасность:</strong> питание серверных стоек в ЦОД ОмГТУ и АРМ пользователей выполняется от сети с защитным заземлением; студентам и пользователям <strong>категорически запрещено</strong> вскрывать корпуса системных блоков, ИБП и сетевых коммутаторов, работать с поврежденной изоляцией кабелей и подключать неучтенные нагревательные приборы.</li>
+</ul>
+
+<h4 class="subsec">5.2. Экологическая безопасность и утилизация ИТ-оборудования</h4>
+<ul>
+  <li><strong>Нормативная база:</strong> Федеральный закон от 10.01.2002 <strong>N 7-ФЗ</strong> «Об охране окружающей среды», Федеральный закон от 24.06.1998 <strong>N 89-ФЗ</strong> «Об отходах производства и потребления», ст. 8.2 КоАП РФ.</li>
+  <li><strong>Порядок обращения с отходами электроники:</strong> отработавшие ресурс ПЭВМ, серверные комплектующие, блоки ИБП и свинцово-кислотные/литий-ионные аккумуляторы относятся к отходам II-IV классов опасности (содержат тяжелые металлы и полимерные соединения). <strong>Запрещается выбрасывать ИТ-технику в контейнеры для твердых коммунальных отходов (ТКО)</strong>.</li>
+  <li><strong>Утилизация и энергоэффективность:</strong> списанная техника подлежит паспортизации, списанию с баланса ОУ/вуза и передаче по договору специализированным организациям, имеющим действующую лицензию на сбор, транспортирование и утилизацию электронного лома с оформлением Акта приема-передачи и утилизации. В ЦОД используются режимы динамического снижения энергопотребления простаивающих узлов полигона (авто-остановка одноразовых ВМ после завершения сканирования).</li>
+</ul>
+
+<h4 class="subsec">5.3. Защита персональных данных и критической информационной инфраструктуры</h4>
+<ul>
+  <li><strong>152-ФЗ «О персональных данных» и подзаконные акты ФСТЭК (Приказы N 21 и N 117 в пределах их применимости):</strong> в архитектуре «КиберЩит-55» реализован принцип минимизации ПДн - коллектор M1 маскирует имена и личные данные на стороне ОУ до передачи по шифрованному каналу mTLS; публикация сведений стажера на витрине МСП возможна исключительно при наличии активного согласия, а его отзыв (<span class="mono">revoked_at</span>) пресекает доступ в режиме реального времени.</li>
+  <li><strong>187-ФЗ «О безопасности КИИ РФ», Указ Президента РФ N 250 и ПП РФ от 14.11.2026 N 1522:</strong> поддержка раздельного учета инцидентов, применение отечественных СЗИ и ОС (Astra Linux / РЕД ОС / KUMA), локальный инференс ИИ без утечки исходного кода и журналов во внешние юрисдикции, а также строго регламентированная отправка карточек компьютерных инцидентов в НКЦКИ уполномоченным лицом L2.</li>
+</ul>
+
+<h4 class="subsec">5.4. Иные области права (информационное, уголовное, гражданское право)</h4>
+<ul>
+  <li><strong>Информационное и уголовное право (149-ФЗ, ст. 272-274.1 УК РФ):</strong> любые активные тесты защищенности в Полигоне допускаются строго в отношении учебных стендов или информационных ресурсов, чьи законные владельцы подтвердили права через <span class="mono">DNS TXT</span> и/или заключили договор (NDA). Попытка сканирования сторонних ресурсов влечет блокировку учетной записи и ответственность по УК РФ.</li>
+  <li><strong>Гражданское право и интеллектуальная собственность (ГК РФ ч. 4):</strong> МДО «КиберЩит-55» охраняется как программа для ЭВМ и база данных; при сборке используются исключительно правомерно приобретаемые отечественные лицензии (академические/коммерческие) и компоненты с совместимыми открытыми лицензиями (MIT, Apache 2.0, PostgreSQL License).</li>
+  <li><strong>Образовательное регулирование:</strong> передача сведений об аттестации стажеров в ГИС СЦОС ведется при соблюдении локальных нормативных актов ОмГТУ, порога зачета &gt;= 5/6 и подтверждения независимой слепой перепроверки L2-2.</li>
+</ul>
+
+<h3 class="sec">6. Перечень нормативных документов и источников</h3>
+<ol style="font-size:8.4pt; line-height:1.38;">
+  <li><strong>ГОСТ 19.201-78</strong> «Единая система программной документации (ЕСПД). Техническое задание. Требования к содержанию и оформлению».</li>
+  <li><strong>ГОСТ 19.301-79</strong> «ЕСПД. Программа и методика испытаний. Требования к содержанию и оформлению»; <strong>ГОСТ 19.104-78</strong> (надписи утверждения).</li>
+  <li>Федеральный закон от 27.07.2006 <strong>N 152-ФЗ</strong> «О персональных данных»; Приказы ФСТЭК России <strong>N 21</strong> и <strong>N 117</strong>.</li>
+  <li>Федеральный закон от 26.07.2017 <strong>N 187-ФЗ</strong> «О безопасности КИИ РФ»; Указ Президента РФ <strong>N 250</strong>; Постановление Правительства РФ <strong>N 1522</strong>.</li>
+  <li>Трудовой кодекс РФ (разд. X); <strong>СанПиН 1.2.3685-21</strong>; <strong>СП 2.2.4285-26</strong>; Постановление Правительства РФ от 24.12.2021 <strong>N 2464</strong>.</li>
+  <li>Федеральные законы от 10.01.2002 <strong>N 7-ФЗ</strong> «Об охране окружающей среды» и от 24.06.1998 <strong>N 89-ФЗ</strong> «Об отходах производства и потребления»; ст. 8.2 КоАП РФ.</li>
+  <li>Федеральный закон от 27.07.2006 <strong>N 149-ФЗ</strong>; Гражданский кодекс РФ (часть 4); Уголовный кодекс РФ (ст. 272-274.1).</li>
+  <li>Документация вендоров и стандарты проекта (из Модуля В <span class="mono">01.03.pdf</span>): Kaspersky KUMA 1.5/1.6, Positive Technologies MaxPatrol SIEM 8.1, Wazuh, OWASP Dependency-Track, Semgrep, Promptfoo, OMG UML 2.5.1.</li>
+  <li>Предыдущие проектные документы Команды № 01: <span class="mono">01. Модуль А.pdf</span> (Анализ предметной области), <span class="mono">01-02.pdf</span> (Проектирование), <span class="mono">01.03.pdf</span> (Моделирование).</li>
+</ol>
+
+<div class="page-break"></div><h3 class="sec">Формы и права доступа</h3><p>В таблице 5.2 отчета 01.03.pdf на с. 30 приведены десять форм. Полные заголовки соответствуют с. 20-29.</p><table><thead><tr><th style="width:25%">Форма</th><th>Заголовок эскиза</th></tr></thead><tbody><tr><td><strong>Э1. Полигон</strong></td><td>Полигон проверки проектов: конвейер 4 ИИ-агентов (M3-M5)</td></tr><tr><td><strong>Э2. Паспорт</strong></td><td>Реестр дефектов, патч Zero-to-Fix (diff #42) и выдача паспорта версии</td></tr><tr><td><strong>Э3. Биржа</strong></td><td>Биржа ручного пентеста: лимит слотов (&lt;=2) и 4 сценария работы руками</td></tr><tr><td><strong>Э4-А. AI-SOC</strong></td><td>Рабочий контур AI-SOC: очередь смены, таймер L2 и уведомление НКЦКИ (187-ФЗ)</td></tr><tr><td><strong>Э4-Б. Без ИИ</strong></td><td>Контрольный разбор инцидента без ИИ-подсказок (attestation blind_no_ai)</td></tr><tr><td><strong>Э5-А. Junior</strong></td><td>Учебный тренажер OmCTF Junior: синтетические задания без доступа к ОУ</td></tr><tr><td><strong>Э5-Б. Зачет</strong></td><td>Аттестация стажеров без ИИ и передача подтвержденного зачета в ГИС СЦОС</td></tr><tr><td><strong>Э6-А. 152-ФЗ</strong></td><td>Личное портфолио стажера и мгновенный отзыв согласия партнёру (consent)</td></tr><tr><td><strong>Э6-Б. МСП</strong></td><td>Кабинет бизнеса МСП: витрина кандидатов по 152-ФЗ и закрытые заказы (partner_task)</td></tr><tr><td><strong>Э7. Отчеты</strong></td><td>Центр отчетов и аналитики региона: KPI Волны 2, 2FA-когорты и аудит ИИ (n=150)</td></tr></tbody></table><h4 class="subsec">Роли и рабочие профили</h4><p>В PostgreSQL поле membership.role допускает 9 значений. В прежней версии меню было 8 профилей, в текущей их 6. Профили partner и curator объединяют пункты меню. Полномочия на каждую операцию проверяются отдельно.</p><p>l1, l2, org_admin и junior соответствуют одноименным назначениям. Профиль partner охватывает author и msp, а curator - methodist, director и mlops.</p><h4 class="subsec">Локальный запуск из корня проекта</h4><pre>cd frontend
+npm ci --prefer-offline --no-audit --no-fund
+npm run build
+npm run preview -- --host 127.0.0.1 --port 4173 --strictPort</pre><p>Откройте http://127.0.0.1:4173/ и выберите профиль внизу слева. Для остановки нажмите Ctrl+C. В отдельной базе PostgreSQL 16 после загрузки schema_pg.sql и seed_synthetic.sql есть 23 таблицы, 3 инцидента, 2 проекта и 0 записей event_review. Полные выборки для испытаний готовят отдельно.</p></body>
+</html>
