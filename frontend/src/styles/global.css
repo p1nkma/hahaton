@@ -34,7 +34,7 @@ textarea {
 }
 
 :focus-visible {
-  outline: 2px solid var(--border-strong);
+  outline: 2px solid var(--cta-bg);
   outline-offset: 2px;
 }
 
@@ -50,21 +50,21 @@ textarea {
   border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
-  padding: 12px 10px;
-  gap: 10px;
+  padding: 14px 12px;
+  gap: 12px;
 }
 
 .cs-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 6px 10px;
+  gap: 9px;
+  padding: 4px 6px 12px;
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .cs-brand-title {
   font-weight: 700;
-  font-size: 14px;
+  font-size: 14.5px;
   letter-spacing: 0.2px;
   color: var(--ink-primary);
 }
@@ -91,10 +91,10 @@ textarea {
 .cs-nav-btn {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   width: 100%;
   text-align: left;
-  padding: 8px 10px;
+  padding: 9px 11px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   background: transparent;
@@ -102,6 +102,7 @@ textarea {
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
 }
 
 .cs-nav-btn:hover {
@@ -111,9 +112,8 @@ textarea {
 
 .cs-nav-btn.active {
   background: var(--bg-active-nav);
-  border-color: var(--border-strong);
-  color: var(--ink-primary);
-  font-weight: 700;
+  color: var(--active-nav-ink);
+  font-weight: 600;
 }
 
 .cs-spacer {
@@ -122,24 +122,25 @@ textarea {
 
 .cs-role-panel {
   border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  background: var(--bg-strip);
   border-radius: var(--radius-md);
-  padding: 10px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .cs-role-select {
   width: 100%;
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--bg-code);
+  padding: 7px 9px;
+  border-radius: var(--ui-atoms-selection-x1);
+  border: 1px solid var(--border-medium);
+  background: var(--bg-surface);
   color: var(--ink-primary);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
+  box-shadow: var(--shadow-xxs);
 }
 
 .cs-main-col {
@@ -152,7 +153,7 @@ textarea {
   min-height: var(--topbar-h);
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
-  padding: 8px 20px;
+  padding: 8px 24px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -162,60 +163,63 @@ textarea {
 
 .cs-workspace {
   padding: 20px 24px;
-  max-width: 1320px;
+  max-width: 1340px;
   width: 100%;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
-/* Atoms */
+/* Atoms: Figma Base button (rounded 8px, Main Blue #127BE9, Secondary #E9EBEF) */
 .cs-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 7px 13px;
-  min-height: 32px;
-  border-radius: var(--radius-sm);
+  padding: 8px 15px;
+  min-height: 36px;
+  border-radius: var(--ui-atoms-middle-button);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   border: 1px solid transparent;
-  transition: background 120ms ease, border-color 120ms ease;
+  transition: background 120ms ease, border-color 120ms ease, transform 80ms ease;
 }
 
 .cs-btn:disabled {
-  opacity: 0.48;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
 .cs-btn-primary {
   background: var(--cta-bg);
   color: var(--cta-ink);
-  border-color: var(--cta-bg);
+  box-shadow: var(--shadow-xxs);
 }
 
 .cs-btn-primary:hover:not(:disabled) {
   background: var(--cta-hover);
 }
 
+.cs-btn-primary:active:not(:disabled) {
+  background: var(--cta-active);
+}
+
 .cs-btn-secondary {
   background: var(--sec-bg);
   color: var(--sec-ink);
-  border-color: var(--border-strong);
 }
 
 .cs-btn-secondary:hover:not(:disabled) {
-  background: var(--bg-hover);
+  background: var(--sec-hover);
 }
 
 .cs-btn-ghost {
-  background: transparent;
+  background: var(--bg-surface);
   color: var(--ink-secondary);
-  border-color: var(--border-subtle);
+  border-color: var(--border-medium);
 }
 
 .cs-btn-ghost:hover:not(:disabled) {
@@ -224,19 +228,19 @@ textarea {
 }
 
 .cs-btn-sm {
-  min-height: 28px;
-  padding: 4px 9px;
-  font-size: 12px;
+  min-height: 30px;
+  padding: 5px 11px;
+  font-size: 12.5px;
 }
 
 .cs-badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-code);
+  padding: 3px 9px;
+  border-radius: var(--radius-chip);
+  border: 1px solid var(--border-medium);
+  background: var(--bg-surface);
   color: var(--ink-primary);
   font-size: 12px;
   font-weight: 600;
@@ -270,13 +274,14 @@ textarea {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
 
 .cs-card-hdr {
   background: var(--bg-strip);
   border-bottom: 1px solid var(--border-subtle);
-  padding: 8px 12px;
+  padding: 10px 14px;
   font-size: 13px;
   font-weight: 700;
   color: var(--ink-primary);
@@ -287,12 +292,12 @@ textarea {
 }
 
 .cs-card-body {
-  padding: 12px;
+  padding: 14px;
 }
 
 .cs-code {
   background: var(--bg-code);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-medium);
   border-radius: var(--radius-sm);
   padding: 10px 12px;
   font-family: var(--font-mono);
@@ -308,16 +313,16 @@ textarea {
 .cs-diff-del {
   background: var(--crit-bg);
   color: var(--crit-ink);
-  padding: 3px 6px;
-  border-radius: 3px;
+  padding: 4px 7px;
+  border-radius: 4px;
 }
 
 .cs-diff-add {
   background: var(--ok-bg);
   color: var(--ok-ink);
-  padding: 3px 6px;
-  border-radius: 3px;
-  margin-top: 4px;
+  padding: 4px 7px;
+  border-radius: 4px;
+  margin-top: 5px;
 }
 
 .cs-alert {
@@ -325,7 +330,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 12px;
+  padding: 10px 14px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--crit-border);
   background: var(--crit-bg);
@@ -336,8 +341,8 @@ textarea {
 
 .cs-alert-info {
   border-color: var(--border-strong);
-  background: var(--bg-rail);
-  color: var(--ink-primary);
+  background: var(--bg-active-nav);
+  color: var(--active-nav-ink);
 }
 
 .cs-strip {
@@ -346,10 +351,11 @@ textarea {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 9px 12px;
-  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
-  background: var(--bg-rail);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-xxs);
   font-size: 13px;
 }
 
@@ -375,18 +381,22 @@ textarea {
 .cs-soc-split {
   display: grid;
   grid-template-columns: 280px 1fr;
-  gap: 14px;
+  gap: 16px;
   align-items: start;
 }
 
 .cs-input {
   width: 100%;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-code);
+  padding: 9px 11px;
+  border-radius: var(--ui-atoms-selection-x1);
+  border: 1px solid var(--border-medium);
+  background: var(--bg-surface);
   color: var(--ink-primary);
   font-size: 13px;
+}
+
+.cs-input:focus {
+  border-color: var(--cta-bg);
 }
 
 /* Data Table */
@@ -403,49 +413,55 @@ textarea {
 
 .cs-table th {
   text-align: left;
-  padding: 8px 10px;
-  background: var(--bg-rail);
-  border-bottom: 1px solid var(--border-strong);
-  color: var(--ink-primary);
+  padding: 9px 12px;
+  background: var(--bg-strip);
+  border-bottom: 1px solid var(--border-medium);
+  color: var(--ink-secondary);
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .cs-table td {
-  padding: 8px 10px;
+  padding: 9px 12px;
   border-bottom: 1px solid var(--border-subtle);
   color: var(--ink-primary);
   vertical-align: middle;
 }
 
 .cs-table tr.selected td {
-  background: var(--bg-hover);
+  background: var(--bg-active-nav);
 }
 
-/* Radix Tabs */
+/* Figma Segmented Tabbar (Case 8 Dark Pill Track #2A2D34 + White Active Tab) */
 .cs-tabs-list {
-  display: flex;
-  gap: 6px;
-  border-bottom: 1px solid var(--border-subtle);
-  padding-bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--tab-track-bg);
+  padding: 4px;
+  border-radius: var(--ui-atoms-heavy-button);
+  width: fit-content;
+  max-width: 100%;
   flex-wrap: wrap;
 }
 
 .cs-tab-trigger {
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  color: var(--ink-secondary);
+  padding: 6px 13px;
+  border-radius: var(--radius-chip);
+  border: none;
+  background: transparent;
+  color: var(--tab-track-ink);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
 }
 
 .cs-tab-trigger[data-state="active"] {
-  background: var(--cta-bg);
-  border-color: var(--cta-bg);
-  color: var(--cta-ink);
+  background: var(--tab-active-bg);
+  color: var(--tab-active-ink);
+  box-shadow: var(--shadow-xxs);
 }
 
 /* Radix Dialog / Drawer */
@@ -463,7 +479,8 @@ textarea {
   bottom: 0;
   width: min(460px, 100vw);
   background: var(--bg-surface);
-  border-left: 1px solid var(--border-strong);
+  border-left: 1px solid var(--border-medium);
+  box-shadow: var(--shadow-md);
   z-index: 50;
   display: flex;
   flex-direction: column;
@@ -478,17 +495,19 @@ textarea {
   max-height: calc(100vh - 32px);
   overflow-y: auto;
   background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-modal);
+  box-shadow: var(--shadow-md);
   z-index: 50;
   display: flex;
   flex-direction: column;
 }
 
 .cs-dialog-hdr {
-  background: var(--cta-bg);
-  color: var(--cta-ink);
-  padding: 12px 16px;
+  background: var(--bg-strip);
+  color: var(--ink-primary);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 13px 16px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -497,7 +516,7 @@ textarea {
 
 .cs-dialog-title {
   margin: 0;
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 700;
 }
 

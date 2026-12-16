@@ -1,10 +1,10 @@
 # Execution Plan & Tasks - КиберЩит-55
 
 ## Фаза 0: Доводка дизайна, аудит и база подготовки (ДО старта 3ч Модуля Д)
-- [ ] **P0.1 Design Alignment & Tokens**: согласовать базовую тему (Светлая архитектурная по умолчанию + опциональный Graphite Dark), зафиксировать `tokens.css` и компонентную библиотеку.
-- [ ] **P0.2 Interactive UI Prototype (`Э1-Э7`)**: собрать единый App Shell (Sidebar по RBAC + Topbar `OMST` + Demo Role Switcher) и все 10 экранных форм с настоящими Slide-over Drawer и Modal без бэкенда.
-- [ ] **P0.3 Browser Design Audit Round 1**: прогнать прототип через Chrome DevTools MCP (`console=0`, a11y, скриншоты всех 7 ролей, проверка `blind_no_ai`, отзыв 152-ФЗ), зафиксировать замечания в `docs/audit/DESIGN_AUDIT.md` и закрыть правки.
-- [ ] **P0.4 SQL Schema & Synthetic Seed**: подготовить `db/schema_pg.sql` (23 таблицы 3НФ) + `db/schema_sqlite.sql` + `db/seed.sql` (Волна 1: 3 ОУ, `И-1042`, `И-1049`, `П-028`, `С-027`, `К-014`, `n=150` `event_review`).
+- [x] **P0.1 Design Alignment & Tokens**: согласовать базовую тему (Светлая архитектурная по Figma UI Kit + опциональный Graphite Dark), зафиксировать `tokens.css`, концентрические радиусы и законы композиции.
+- [x] **P0.2 Interactive UI Prototype (`Э1-Э7`)**: собрать единый App Shell (Sidebar по RBAC + Topbar `OMST` + Demo Role Switcher) и все 10 экранных форм с настоящими Slide-over Drawer и Modal без бэкенда.
+- [x] **P0.3 Browser Design Audit Round 1 & 2**: прогнать прототип через Chrome DevTools MCP (`console=0`, a11y, `390x844`/`1440x900`, `AI-SOC`, `Полигон`, Drawer `diff #42`), зафиксировать замечания в `docs/audit/DESIGN_AUDIT.md` и закрыть правки.
+- [x] **P0.4 SQL Schema & Synthetic Seed**: подготовить `db/schema_pg.sql` (23 таблицы 3НФ) и `db/seed_synthetic.sql` (Волна 1: 3 ОУ, `И-1042`, `И-1049`, `П-028`, `С-027`, `К-014`, `n=150` `event_review`); `schema_sqlite.sql` перенесен в старт D1.
 
 ## Фаза 1: Разработка Модуля Д (3-часовой спринт, 3 волны)
 - [ ] **D1 (0:00-0:50) Backend API & DB Persistence**: поднять локальный REST API поверх SQLite с полной моделью `T01-T10` (RBAC guard, `message_id` idempotency, `{xor}` trigger, `SHA-256` проверка).

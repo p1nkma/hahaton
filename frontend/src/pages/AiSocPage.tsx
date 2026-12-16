@@ -142,6 +142,8 @@ export const AiSocPage: React.FC = () => {
                   </div>
                   {role === "org_admin" && (
                     <input
+                      id="org-reply-input"
+                      name="orgReplyText"
                       aria-label="Отчет о выполнении плана ОУ"
                       className="cs-input"
                       value={orgReplyText}
@@ -165,6 +167,8 @@ export const AiSocPage: React.FC = () => {
                 <CardHeader title="Самостоятельный вердикт стажера L1 (входит в зачет 0-6)" />
                 <CardBody>
                   <textarea
+                    id="blind-verdict-draft"
+                    name="verdictDraft"
                     rows={3}
                     aria-label="Самостоятельный вердикт без ИИ"
                     className="cs-input"
@@ -191,6 +195,8 @@ export const AiSocPage: React.FC = () => {
         <label style={{ fontSize: 12, fontWeight: 600 }}>
           Квитанция приема (receipt_ref)
           <input
+            id="nckci-receipt-input"
+            name="draftReceipt"
             className="cs-input"
             style={{ marginTop: 4 }}
             value={draftReceipt}

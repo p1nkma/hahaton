@@ -122,6 +122,8 @@ export const MspCabinetPage: React.FC = () => {
         description="Доступ предоставляется только стажерам смены по приглашению L2 без утечки кода."
       >
         <input
+          id="nda-order-title"
+          name="newOrderTitle"
           className="cs-input"
           placeholder="Например: К-015 · API логистики (Docker + LLM)"
           value={newOrderTitle}

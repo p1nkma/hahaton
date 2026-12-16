@@ -66,7 +66,7 @@ export const ExchangePage: React.FC = () => {
         actions={
           <>
             <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13 }}>
-              <input type="checkbox" checked={onlyAi} onChange={(e) => setOnlyAi(e.target.checked)} />
+              <input id="only-ai-filter" name="onlyAi" type="checkbox" checked={onlyAi} onChange={(e) => setOnlyAi(e.target.checked)} />
               <span>Только после ИИ-прогона</span>
             </label>
             <Button variant="primary" disabled={slotsUsed >= 2} onClick={() => setModalOpen(true)}>

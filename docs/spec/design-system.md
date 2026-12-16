@@ -1,27 +1,32 @@
 # Design System & Atomic Architecture - КиберЩит-55
 
-## 1. Атомарная иерархия компонентов (`src/design-system/`)
-Система построена по методологии **Atomic Design** (как в UI-китах уровня `Figma Atomic UI`), чтобы переиспользовать единые примитивы на всех 10 экранах `Э1-Э7`:
+Синхронизировано с атомарным UI-китом из Figma (`5. Ui элементы и Ui-kit`, ключ `xEo2daTwlRziP29ZgcTyHx`) и макетами отчета `01.03_final.pdf`.
 
-| Уровень | Компоненты (`frontend/src/design-system/`) | Роль и библиотеки |
-|---|---|---|
-| **Tokens** | `styles/tokens.css` | CSS Custom Properties для `Light Architectural` (по умолчанию) и `Graphite Dark` (`[data-theme="dark"]`), сетка `8px`, радиусы `4px/6px`. |
-| **Atoms** | `Button`, `Badge`, `TagChip`, `Card`, `Input`, `CodeBlock`, `AlertBanner` | Строго 1 `variant="primary"` на экран, `tabular-nums` для всех счетчиков/таймеров, `lucide-react` иконки `15-16px`. |
-| **Molecules** | `PageHeader`, `DataTable`, `Tabs` (`@radix-ui/react-tabs`), `KpiTile`, `StatusStrip`, `FilterPills` | Единые таблицы без горизонтального скролла, доступные клавиатурные вкладки Radix. |
-| **Organisms** | `SidebarNav`, `Topbar`, `SlideOverDrawer` (`@radix-ui/react-dialog`), `ModalDialog` (`@radix-ui/react-dialog`), `IncidentQueue`, `PipelineStepper` | Строгая RBAC-фильтрация меню (`RBAC_ROLES`), фокус-ловушка + `Esc` в шторках и модалках. |
-| **Templates** | `AppShell`, `MasterDetailLayout`, `WorkbenchDrawerLayout` | Единый каркас портала: левая панель ролей + верхняя статусная полоса `OMST` + рабочая область. |
-| **Pages** | `SandboxPipelinePage (Э1)`, `SandboxPassportPage (Э2)`, `ExchangePage (Э3)`, `AiSocPage (Э4-А/Б)`, `JuniorLabPage (Э5-А)`, `AssessmentsPage (Э5-Б)`, `PortfolioPage (Э6-А)`, `MspCabinetPage (Э6-Б)`, `ReportsPage (Э7)` | Подключены к общему стору `useAppStore` (6 сквозных живых связей). |
+## 1. Система концентрических скруглений и логика расположения элементов
 
-## 2. Типографика и палитра
-- **UI шрифт**: `Golos Text` (`font-variant-numeric: tabular-nums`, запасные системные `"Ubuntu Sans", "Lato", "Noto Sans", sans-serif`) - исключены шаблонные `Inter`/`Roboto`.
-- **Моноширинный шрифт**: `JetBrains Mono` (`SHA-256`, `И-1042`, `П-028`, `diff #42`, PoC `curl`, логи KUMA/Podman).
-- **Light Architectural (Default, паритет с `01.03_final.pdf`)**:
-  - `--bg-canvas: #f8fafc` | `--bg-surface: #ffffff` | `--bg-rail: #f3f4f6` | `--bg-strip: #e5e7eb`
-  - `--ink-primary: #111827` | `--ink-secondary: #4b5563` | `--border-strong: #1f2937` | `--cta-bg: #1f2937`
-- **Graphite Dark (`[data-theme="dark"]`)**:
-  - `--bg-canvas: #111315` | `--bg-surface: #1a1d21` | `--bg-rail: #15171a` | `--bg-strip: #22262b`
-  - `--ink-primary: #e6e8eb` | `--ink-secondary: #9ba1a6` | `--border-strong: #343a42` | `--cta-bg: #e6e8eb`
+### Концентрические скругления (`R_outer = R_inner + padding`)
+Чтобы вложенные элементы выглядели цельно и не «зажимали» углы при 45 градусах, применена 3-уровневая шкала:
+1. **Микро-элементы и вложенные бейджи (`6px`, `--radius-chip`)**: статусные теги и активная кнопка внутри панели вкладок (`4px` отступ трека + `6px` кнопка = `10px` внешний контур трека `#2A2D34`).
+2. **Атомы управления (`8px-10px`)**:
+   - `--ui-atoms-little-button / middle-button`: `8px` (кнопки, навигация сайдбара);
+   - `--ui-atoms-selection-x1`: `8px` (`Input`, `Select`, карточки очереди SOC);
+   - `--ui-atoms-heavy-button`: `10px` (трек вкладок, крупные целевые кнопки).
+3. **Контейнеры (`16px-18px`)**:
+   - `--radius-md: 16px` (`Card`, `StatusStrip`, `RolePanel` с внутренним отступом `12-14px` вокруг `8px` кнопок/кода);
+   - `--radius-modal: 18px` (`ModalDialog` с отступом `16px` вокруг `8px` опций).
 
-## 3. Выбор библиотеки иконок
-- Основная: **`lucide-react`** (четкий технический штрих `1.75px`, единая геометрия для щитов, терминалов, замков, предупреждений, диффов).
-- Допустимые альтернативы для расширения в Figma/Модуле Д: **`@tabler/icons-react`** (плотные таблицы и SOC-алерты) или **`@phosphor-icons/react`**.
+### Эргономика, Гештальт-принципы и расположение (UX Layout Logic)
+- **Близость и общие регионы (Gestalt Proximity & Common Region):** отступ внутри группы (`6-8px`) всегда меньше внутреннего паддинга карточки (`14px`) и внешнего шага сетки (`16px`), поэтому глаз группирует связанные данные без лишнего визуального шума и двойных рамок.
+- **Закон Фиттса (Fitts's Law):** главное целевое действие (`Primary CTA`) всегда закреплено в предсказуемом правом верхнем углу `PageHeader` или правом нижнем углу `ModalDialog`; минимальная высота кнопок `36px` (`30px` только в компактных ячейках таблиц).
+- **Закон Хика (Hick's Law):** строго 1 `Primary CTA` на экран; второстепенные сценарии и длинные диффы (`diff #42`, PoC, НКЦКИ 187-ФЗ, 4 сценария биржи, ИИ-тьютор) вынесены в `SlideOverDrawer` / `ModalDialog`.
+
+## 2. Атомарная иерархия компонентов (`frontend/src/design-system/`)
+- **Atoms:** `Button`, `Badge`, `Card` / `CardHeader` / `CardBody`, `CodeBlock` / `DiffBlock`, `AlertBanner`.
+- **Molecules:** `PageHeader`, `DataTable`, `Tabs` (`#2A2D34 -> #FFFFFF`, `@radix-ui/react-tabs`), `KpiTile`, `StatusStrip`.
+- **Organisms & Templates:** `SlideOverDrawer` (`@radix-ui/react-dialog`), `ModalDialog` (`@radix-ui/react-dialog`), `AppShell` (RBAC 8 профилей + `Demo Role Switcher` + `Light / Graphite Dark`).
+
+## 3. Палитра (Figma UI Kit + Graphite Dark) и типографика
+- **Шрифты:** `Golos Text` (`tabular-nums`) для интерфейса и таблиц + `JetBrains Mono` для `SHA-256`, тикетов `И-1042`, логов KUMA и патчей.
+- **Figma Light Default:** фон холста `#F5F6FB`, карточки `#FFFFFF`, шапки/вторичные кнопки `#F0F2F5` / `#E9EBEF`, текст `#1F2023` / `#5A616C`, главный акцент кнопок `#127BE9` (hover `#046DDB`), критичный акцент действий/нарушений `#A62639`, деликатные тени `xxsmall`/`xsmall`/`medium`.
+- **Graphite Dark (`[data-theme="dark"]`):** `#111315` -> `#1A1D21` -> `#22262B` с сохранением контраста `>= 4.5:1`.
+- **Иконки:** `lucide-react` (1.75px штрих); допустимые расширения: `@tabler/icons-react`, `@phosphor-icons/react`.

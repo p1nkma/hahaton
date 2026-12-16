@@ -58,6 +58,8 @@ export const JuniorLabPage: React.FC = () => {
         <CardBody style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <CodeBlock>{output}</CodeBlock>
           <input
+            id="junior-sqli-payload"
+            name="payload"
             aria-label="Тестовый ввод для стенда Junior"
             className="cs-input"
             value={payload}

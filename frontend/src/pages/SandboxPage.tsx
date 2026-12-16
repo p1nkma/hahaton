@@ -121,6 +121,8 @@ export const SandboxPage: React.FC = () => {
         actions={
           <>
             <select
+              id="polygon-version-select"
+              name="polygonVersion"
               aria-label="Версия сборки"
               className="cs-role-select"
               style={{ width: "auto" }}
@@ -197,6 +199,8 @@ export const SandboxPage: React.FC = () => {
                   right={
                     <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
                       <input
+                        id="exchange-open-toggle"
+                        name="exchangeOpen"
                         type="checkbox"
                         checked={exchangeOpen}
                         onChange={(e) => setExchangeOpen(e.target.checked)}
