@@ -2,6 +2,8 @@
 Реализовано на стандартной библиотеке Python 3 (без внешних зависимостей).
 """
 
+import base64
+import binascii
 import csv
 import datetime as dt
 import hashlib
@@ -37,9 +39,94 @@ from backend.db import (
 APP_WEB_DIR = BASE_DIR / "app_web"
 
 
-def now_omst_str() -> str:
+def now_omst_dt() -> dt.datetime:
     tz = dt.timezone(dt.timedelta(hours=6))
-    return dt.datetime.now(tz).strftime("%Y-%m-%d %H:%M")
+    return dt.datetime.now(tz)
+
+
+def now_omst_str() -> str:
+    return now_omst_dt().strftime("%Y-%m-%d %H:%M")
+
+
+def parse_omst_dt(raw: Optional[str]) -> Optional[dt.datetime]:
+    if not raw:
+        return None
+    tz = dt.timezone(dt.timedelta(hours=6))
+    s = str(raw).strip()
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M"):
+        try:
+            return dt.datetime.strptime(s[:19], fmt).replace(tzinfo=tz)
+        except Exception:
+            pass
+    try:
+        d = dt.datetime.fromisoformat(s)
+        return d if d.tzinfo else d.replace(tzinfo=tz)
+    except Exception:
+        return None
+
+
+def expire_stale_claims(conn: sqlite3.Connection) -> int:
+    """Автоматический возврат в общий пул просроченных (> ttl_hours) обычных броней."""
+    now_dt = now_omst_dt()
+    rows = conn.execute(
+        "SELECT id, claimed_at, ttl_hours FROM cyber_tasks WHERE bucket = 'mine' AND blind_exam = 0 AND claimed_at IS NOT NULL AND ttl_hours > 0"
+    ).fetchall()
+    expired_ids: List[str] = []
+    for r in rows:
+        cd = parse_omst_dt(r["claimed_at"])
+        if cd and (now_dt - cd) >= dt.timedelta(hours=int(r["ttl_hours"] or 24)):
+            expired_ids.append(r["id"])
+    if expired_ids:
+        ph = ",".join("?" for _ in expired_ids)
+        conn.execute(
+            f"UPDATE cyber_tasks SET bucket = 'available', assigned_user_id = NULL, assigned_name = NULL, claimed_at = NULL, ttl_hours = 24 WHERE id IN ({ph})",
+            expired_ids,
+        )
+        conn.commit()
+    return len(expired_ids)
+
+
+def extract_artifact_sha256(body: Dict[str, Any], fallback_seed: str) -> Tuple[str, int, Optional[str]]:
+    b64 = body.get("artifact_base64")
+    if b64 is not None and str(b64).strip():
+        try:
+            raw_bytes = base64.b64decode(str(b64).strip(), validate=True)
+        except (binascii.Error, ValueError):
+            return "", 0, "Некорректные бинарные данные файла (ожидается base64)"
+        if not raw_bytes:
+            return "", 0, "Передан пустой бинарный файл сборки"
+        return hashlib.sha256(raw_bytes).hexdigest(), 0, None
+
+    artifact = body.get("artifact_content")
+    if artifact is not None and str(artifact).strip():
+        return hashlib.sha256(str(artifact).encode("utf-8")).hexdigest(), 0, None
+
+    return hashlib.sha256(fallback_seed.encode("utf-8")).hexdigest(), 1, None
+
+
+EXPECTED_RUBRIC_IDS = ["c1", "c2", "c3", "c4", "c5", "c6"]
+
+
+def validate_rubric(rubric: Any) -> Tuple[Optional[List[Dict[str, Any]]], Optional[int], Optional[str]]:
+    if not isinstance(rubric, list) or len(rubric) != len(EXPECTED_RUBRIC_IDS):
+        return None, None, "Рубрика должна содержать ровно 6 критериев (c1-c6)"
+    seen = set()
+    clean: List[Dict[str, Any]] = []
+    score = 0
+    for item in rubric:
+        if not isinstance(item, dict):
+            return None, None, "Некорректный формат элемента рубрики"
+        cid = str(item.get("id") or "").strip()
+        if cid not in EXPECTED_RUBRIC_IDS or cid in seen:
+            return None, None, "Недопустимый или дублирующийся идентификатор критерия (ожидаются c1-c6)"
+        checked = item.get("checked")
+        if not isinstance(checked, bool):
+            return None, None, "Поле checked для каждого критерия должно быть булевым"
+        seen.add(cid)
+        if checked:
+            score += 1
+        clean.append({"id": cid, "label": str(item.get("label") or cid), "checked": checked})
+    return clean, score, None
 
 
 def parse_int(val: Any, default: int = 0) -> int:
@@ -502,13 +589,10 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 if not title:
                     self.send_json(400, {"error": "Укажите название проекта"})
                     return
-                artifact = body.get("artifact_content")
-                if artifact and str(artifact).strip():
-                    sha = hashlib.sha256(str(artifact).encode("utf-8")).hexdigest()
-                    is_demo_sha = 0
-                else:
-                    sha = hashlib.sha256((title + "|" + ver + "|" + now_omst_str()).encode("utf-8")).hexdigest()
-                    is_demo_sha = 1
+                sha, is_demo_sha, sha_err = extract_artifact_sha256(body, f"{title}|{ver}|{now_omst_str()}")
+                if sha_err:
+                    self.send_json(400, {"error": sha_err})
+                    return
 
                 now_s = now_omst_str()
                 conn.execute(
@@ -543,13 +627,10 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                     self.send_json(400, {"error": "Укажите номер сборки"})
                     return
 
-                artifact = body.get("artifact_content")
-                if artifact and str(artifact).strip():
-                    sha = hashlib.sha256(str(artifact).encode("utf-8")).hexdigest()
-                    is_demo_sha = 0
-                else:
-                    sha = hashlib.sha256((pid + "|" + ver + "|" + now_omst_str()).encode("utf-8")).hexdigest()
-                    is_demo_sha = 1
+                sha, is_demo_sha, sha_err = extract_artifact_sha256(body, f"{pid}|{ver}|{now_omst_str()}")
+                if sha_err:
+                    self.send_json(400, {"error": sha_err})
+                    return
 
                 now_s = now_omst_str()
                 try:
@@ -563,7 +644,7 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
 
                 # Новая сборка всегда начинается в состоянии 'unverified' (непроверенная)!
                 conn.execute(
-                    "UPDATE cyber_projects SET latest_version = ?, latest_sha256 = ?, sha256_is_demo = ?, build_status = 'unverified', open_crit = 0, open_high = 0, retested_at = NULL, retested_run_id = NULL, passport_issued = 0 WHERE id = ?",
+                    "UPDATE cyber_projects SET latest_version = ?, latest_sha256 = ?, sha256_is_demo = ?, build_status = 'unverified', open_crit = 0, open_high = 0, retested_at = NULL, retested_run_id = NULL, retest_evidence = NULL, passport_issued = 0, passport_kind = NULL WHERE id = ?",
                     (ver, sha, is_demo_sha, pid),
                 )
                 conn.commit()
@@ -571,30 +652,84 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 return
 
             if path.startswith("/api/cyber/projects/") and path.endswith("/retest"):
-                # Повторное тестирование проводит только стажер L1, модератор L2 или админ (НЕ Партнер!)
+                # Повторное тестирование проводит стажер L1 (только при активном назначении), модератор L2 или админ (НЕ Партнер!)
                 user = self.require_roles(conn, ["intern", "moderator", "admin"])
                 if not user:
                     return
+                expire_stale_claims(conn)
                 pid = path.split("/")[4]
                 proj = conn.execute("SELECT * FROM cyber_projects WHERE id = ?", (pid,)).fetchone()
                 if not proj:
                     self.send_json(404, {"error": "Проект не найден"})
                     return
-                open_c = parse_int(body.get("open_crit"), 0)
-                open_h = parse_int(body.get("open_high"), 0)
+
+                req_ver = (body.get("version") or "").strip()
+                if not req_ver:
+                    self.send_json(400, {"error": "Укажите проверяемую версию сборки (version)"})
+                    return
+                if req_ver != proj["latest_version"]:
+                    self.send_json(409, {"error": f"Версия {req_ver} не является актуальной (текущая: {proj['latest_version']})"})
+                    return
+
+                if user["role"] == "intern":
+                    assigned = conn.execute(
+                        "SELECT id FROM cyber_tasks WHERE project_id = ? AND bucket = 'mine' AND blind_exam = 0 AND assigned_user_id = ?",
+                        (pid, user["id"]),
+                    ).fetchone()
+                    if not assigned:
+                        self.send_json(403, {"error": "Нет активной назначенной задачи для повторного тестирования этого проекта"})
+                        return
+
+                evidence_parts: List[str] = []
+                rep_id = (body.get("report_id") or "").strip()
+                if rep_id:
+                    rep_row = conn.execute(
+                        "SELECT id, summary, proofs_json FROM cyber_reports WHERE id = ? AND project_id = ?",
+                        (rep_id, pid),
+                    ).fetchone()
+                    if not rep_row or not (rep_row["summary"] or "").strip():
+                        self.send_json(400, {"error": "Указанный отчет не найден для этого проекта или не содержит описания"})
+                        return
+                    evidence_parts.append(f"report:{rep_id}")
+
+                stand_log_id = body.get("stand_log_id")
+                if stand_log_id is not None:
+                    sl_row = conn.execute(
+                        "SELECT id FROM cyber_stand_logs WHERE id = ? AND project_id = ?",
+                        (parse_int(stand_log_id, -1), pid),
+                    ).fetchone()
+                    if not sl_row:
+                        self.send_json(400, {"error": "Указанный лог стенда не найден для данного проекта"})
+                        return
+                    evidence_parts.append(f"stand_log:{sl_row['id']}")
+
+                raw_ev = str(body.get("evidence") or "").strip()
+                if raw_ev:
+                    if len(raw_ev) < 8:
+                        self.send_json(400, {"error": "Поле evidence должно содержать осмысленное подтверждение (минимум 8 символов)"})
+                        return
+                    evidence_parts.append(raw_ev)
+
+                if not evidence_parts:
+                    self.send_json(400, {"error": "Укажите доказательства повторной проверки: evidence (>= 8 символов), report_id или stand_log_id"})
+                    return
+
+                ev_text = " | ".join(evidence_parts)
+                open_c = max(0, parse_int(body.get("open_crit"), 0))
+                open_h = max(0, parse_int(body.get("open_high"), 0))
                 new_status = "clean_retested" if (open_c == 0 and open_h == 0) else "tested_with_defects"
                 run_id = "#ПР-" + secrets.token_hex(2).upper()
                 now_s = now_omst_str()
                 conn.execute(
-                    "UPDATE cyber_projects SET build_status = ?, open_crit = ?, open_high = ?, retested_at = ?, retested_run_id = ?, passport_issued = 0 WHERE id = ?",
-                    (new_status, open_c, open_h, now_s, run_id, pid),
+                    "UPDATE cyber_projects SET build_status = ?, open_crit = ?, open_high = ?, retested_at = ?, retested_run_id = ?, retest_evidence = ?, passport_issued = 0, passport_kind = NULL WHERE id = ?",
+                    (new_status, open_c, open_h, now_s, run_id, ev_text, pid),
                 )
                 conn.execute(
-                    "UPDATE cyber_builds SET build_status = ?, open_crit = ?, open_high = ?, run_id = ? WHERE project_id = ? AND version = ?",
-                    (new_status, open_c, open_h, run_id, pid, proj["latest_version"]),
+                    "UPDATE cyber_builds SET build_status = ?, open_crit = ?, open_high = ?, run_id = ?, retest_evidence = ?, passport_kind = NULL WHERE project_id = ? AND version = ?",
+                    (new_status, open_c, open_h, run_id, ev_text, pid, proj["latest_version"]),
                 )
                 conn.commit()
-                self.send_json(200, {"id": pid, "build_status": new_status, "run_id": run_id, "retested_at": now_s, "open_crit": open_c, "open_high": open_h})
+                self.send_json(200, {"id": pid, "version": req_ver, "build_status": new_status, "run_id": run_id, "retested_at": now_s, "retest_evidence": ev_text, "open_crit": open_c, "open_high": open_h})
                 return
 
             if path.startswith("/api/cyber/projects/") and path.endswith("/passport"):
@@ -615,10 +750,23 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 if row["open_crit"] > 0 or row["open_high"] > 0:
                     self.send_json(400, {"error": f"Открыты уязвимости (крит: {row['open_crit']}, выс: {row['open_high']})"})
                     return
-                conn.execute("UPDATE cyber_projects SET passport_issued = 1, build_status = 'passport_issued' WHERE id = ?", (pid,))
-                conn.execute("UPDATE cyber_builds SET build_status = 'passport_issued' WHERE project_id = ? AND version = ?", (pid, row["latest_version"]))
+                if not row["retested_at"] or not row["retested_run_id"] or not (row["retest_evidence"] or "").strip():
+                    self.send_json(400, {"error": "Нельзя выпустить Киберпаспорт без зафиксированных доказательств повторного тестирования"})
+                    return
+
+                req_kind = str(body.get("passport_kind") or ("demo" if body.get("allow_demo") else "verified")).strip().lower()
+                if req_kind not in ("verified", "demo"):
+                    self.send_json(400, {"error": "Недопустимый тип паспорта (ожидается verified или demo)"})
+                    return
+                if row["sha256_is_demo"] and req_kind != "demo":
+                    self.send_json(400, {"error": "Нельзя выпустить достоверный Киберпаспорт для сборки с демонстрационным SHA-256: загрузите реальный артефакт или явно укажите passport_kind='demo'"})
+                    return
+                final_kind = "demo" if row["sha256_is_demo"] else "verified"
+
+                conn.execute("UPDATE cyber_projects SET passport_issued = 1, passport_kind = ?, build_status = 'passport_issued' WHERE id = ?", (final_kind, pid))
+                conn.execute("UPDATE cyber_builds SET build_status = 'passport_issued', passport_kind = ? WHERE project_id = ? AND version = ?", (final_kind, pid, row["latest_version"]))
                 conn.commit()
-                self.send_json(200, {"id": pid, "passport_issued": True, "build_status": "passport_issued", "version": row["latest_version"], "sha256": row["latest_sha256"]})
+                self.send_json(200, {"id": pid, "passport_issued": True, "passport_kind": final_kind, "is_demo": (final_kind == "demo"), "build_status": "passport_issued", "version": row["latest_version"], "sha256": row["latest_sha256"]})
                 return
 
             if path.startswith("/api/cyber/tasks/") and path.endswith("/claim"):
@@ -626,18 +774,38 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 if not user:
                     return
                 tid = path.split("/")[4]
-                t = conn.execute("SELECT * FROM cyber_tasks WHERE id = ?", (tid,)).fetchone()
-                if not t or t["bucket"] != "available":
-                    self.send_json(404, {"error": "Задача недоступна для бронирования"})
-                    return
-                if t["blind_exam"]:
-                    self.send_json(403, {"error": "Зачетное задание назначается только наставником L2"})
-                    return
-                conn.execute(
-                    "UPDATE cyber_tasks SET bucket = 'mine', ttl_hours = 24, assigned_user_id = ?, assigned_name = ?, claimed_at = ? WHERE id = ?",
-                    (user["id"], user["full_name"], now_omst_str(), tid),
-                )
-                conn.commit()
+                conn.execute("BEGIN IMMEDIATE")
+                try:
+                    expire_stale_claims(conn)
+                    t = conn.execute("SELECT * FROM cyber_tasks WHERE id = ?", (tid,)).fetchone()
+                    if not t or t["bucket"] != "available":
+                        conn.rollback()
+                        self.send_json(404, {"error": "Задача недоступна для бронирования"})
+                        return
+                    if t["blind_exam"]:
+                        conn.rollback()
+                        self.send_json(403, {"error": "Зачетное задание назначается только наставником L2"})
+                        return
+                    active_cnt = conn.execute(
+                        "SELECT COUNT(*) FROM cyber_tasks WHERE bucket = 'mine' AND blind_exam = 0 AND assigned_user_id = ?",
+                        (user["id"],),
+                    ).fetchone()[0]
+                    if active_cnt >= 2:
+                        conn.rollback()
+                        self.send_json(409, {"error": "Достигнут лимит бронирования: разрешено не более 2 обычных задач одновременно"})
+                        return
+                    cur = conn.execute(
+                        "UPDATE cyber_tasks SET bucket = 'mine', ttl_hours = 24, assigned_user_id = ?, assigned_name = ?, claimed_at = ? WHERE id = ? AND bucket = 'available'",
+                        (user["id"], user["full_name"], now_omst_str(), tid),
+                    )
+                    if cur.rowcount != 1:
+                        conn.rollback()
+                        self.send_json(409, {"error": "Задача уже была забронирована"})
+                        return
+                    conn.commit()
+                except Exception:
+                    conn.rollback()
+                    raise
                 self.send_json(200, {"id": tid, "bucket": "mine", "ttl_hours": 24})
                 return
 
@@ -703,7 +871,8 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                     if user["role"] not in ("moderator", "admin"):
                         self.send_json(403, {"error": "Утверждать отчет может только эксперт L2"})
                         return
-                    conn.execute("UPDATE cyber_reports SET status = 'approved', mentor_comment = '' WHERE id = ?", (rid,))
+                    grader_id = rep["graded_by_user_id"] or user["id"]
+                    conn.execute("UPDATE cyber_reports SET status = 'approved', mentor_comment = '', graded_by_user_id = ? WHERE id = ?", (grader_id, rid))
                 elif act == "return":
                     if user["role"] not in ("moderator", "admin"):
                         self.send_json(403, {"error": "Возвращать отчет может только эксперт L2"})
@@ -713,20 +882,40 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                     if user["role"] not in ("moderator", "admin"):
                         self.send_json(403, {"error": "Оценивать зачетную рубрику может только эксперт L2"})
                         return
-                    rubric = body.get("rubric") or []
-                    score = sum(1 for c in rubric if c.get("checked"))
-                    conn.execute("UPDATE cyber_reports SET rubric_json = ?, exam_score = ? WHERE id = ?", (json.dumps(rubric, ensure_ascii=False), score, rid))
+                    if rep["kind"] != "exam":
+                        self.send_json(400, {"error": "Рубрика 0-6 применима только к зачетным работам"})
+                        return
+                    clean_rubric, score, r_err = validate_rubric(body.get("rubric"))
+                    if r_err or clean_rubric is None or score is None:
+                        self.send_json(400, {"error": r_err or "Некорректная рубрика"})
+                        return
+                    conn.execute(
+                        "UPDATE cyber_reports SET rubric_json = ?, exam_score = ?, graded_by_user_id = ?, l2_2_verified = 0, l2_2_by_user_id = NULL WHERE id = ?",
+                        (json.dumps(clean_rubric, ensure_ascii=False), score, user["id"], rid),
+                    )
                 elif act == "verify_l2_2":
                     if user["role"] not in ("moderator", "admin"):
                         self.send_json(403, {"error": "Слепую сверку проводит только эксперт L2"})
                         return
-                    conn.execute("UPDATE cyber_reports SET l2_2_verified = 1 WHERE id = ?", (rid,))
+                    if rep["kind"] != "exam":
+                        self.send_json(400, {"error": "Независимая сверка L2-2 применима только к зачетным работам"})
+                        return
+                    if rep["exam_score"] is None:
+                        self.send_json(400, {"error": "Сначала необходимо выставить первичную оценку по рубрике"})
+                        return
+                    if rep["graded_by_user_id"] and rep["graded_by_user_id"] == user["id"]:
+                        self.send_json(403, {"error": "Независимую сверку L2-2 не может подтверждать тот же эксперт, который выставлял первичную оценку"})
+                        return
+                    conn.execute("UPDATE cyber_reports SET l2_2_verified = 1, l2_2_by_user_id = ? WHERE id = ?", (user["id"], rid))
                 elif act == "export_scos":
                     if user["role"] not in ("moderator", "admin"):
                         self.send_json(403, {"error": "Экспорт в СЦОС доступен только эксперту L2"})
                         return
                     if (rep["exam_score"] or 0) < 5:
                         self.send_json(400, {"error": "Порог зачета (5 из 6) не достигнут"})
+                        return
+                    if not rep["l2_2_verified"]:
+                        self.send_json(400, {"error": "Экспорт в СЦОС заблокирован до подтверждения независимой перепроверки L2-2"})
                         return
                     conn.execute("UPDATE cyber_reports SET scos_exported = 1 WHERE id = ?", (rid,))
                 else:
@@ -779,7 +968,51 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 user = self.require_roles(conn, ["intern", "moderator", "admin"])
                 if not user:
                     return
-                pid = (body.get("project_id") or "proj-portal").strip()
+                expire_stale_claims(conn)
+                pid = (body.get("project_id") or "").strip()
+                if not pid:
+                    self.send_json(400, {"error": "Укажите идентификатор проекта (project_id)"})
+                    return
+                proj = conn.execute("SELECT * FROM cyber_projects WHERE id = ?", (pid,)).fetchone()
+                if not proj:
+                    self.send_json(404, {"error": "Проект не найден"})
+                    return
+                req_ver = (body.get("version") or "").strip()
+                if req_ver and req_ver != proj["latest_version"]:
+                    self.send_json(409, {"error": f"Версия сборки {req_ver} не совпадает с актуальной ({proj['latest_version']})"})
+                    return
+
+                task_id = (body.get("task_id") or "").strip()
+                if task_id:
+                    t_row = conn.execute(
+                        "SELECT * FROM cyber_tasks WHERE id = ? AND project_id = ?",
+                        (task_id, pid),
+                    ).fetchone()
+                    if not t_row:
+                        self.send_json(404, {"error": "Задача по указанному проекту не найдена"})
+                        return
+                    if t_row["blind_exam"]:
+                        self.send_json(403, {"error": "В зачетном режиме blind_no_ai стенд-эмулятор отключен"})
+                        return
+                    if user["role"] == "intern" and (t_row["bucket"] != "mine" or t_row["assigned_user_id"] != user["id"]):
+                        self.send_json(403, {"error": "Нет активной брони задачи по данному проекту"})
+                        return
+                elif user["role"] == "intern":
+                    ok_task = conn.execute(
+                        "SELECT id FROM cyber_tasks WHERE project_id = ? AND bucket = 'mine' AND blind_exam = 0 AND assigned_user_id = ?",
+                        (pid, user["id"]),
+                    ).fetchone()
+                    if not ok_task:
+                        has_blind = conn.execute(
+                            "SELECT id FROM cyber_tasks WHERE project_id = ? AND bucket = 'mine' AND blind_exam = 1 AND assigned_user_id = ?",
+                            (pid, user["id"]),
+                        ).fetchone()
+                        if has_blind:
+                            self.send_json(403, {"error": "В зачетном режиме blind_no_ai интерактивный стенд недоступен"})
+                        else:
+                            self.send_json(403, {"error": "Нет активного допуска/бронирования по данному проекту"})
+                        return
+
                 preset = (body.get("preset") or "idor").strip()
                 samples = {
                     "idor": ("GET", "/api/group/14", "200 OK · 38 ms", '{"warning":"IDOR confirmed (emulator)","group":14,"records":24}'),
@@ -788,13 +1021,13 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 }
                 m, pth, st_txt, resp_b = samples.get(preset, samples["idor"])
                 now_s = now_omst_str()
-                conn.execute(
+                cur = conn.execute(
                     "INSERT INTO cyber_stand_logs (project_id, user_id, preset, method, path, status_text, response_body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                     (pid, user["id"], preset, m, pth, st_txt, resp_b, now_s),
                 )
                 conn.commit()
                 self.send_json(200, {
-                    "project_id": pid, "preset": preset, "method": m, "path": pth,
+                    "stand_log_id": cur.lastrowid, "project_id": pid, "version": proj["latest_version"], "preset": preset, "method": m, "path": pth,
                     "status_text": st_txt, "body": resp_b, "created_at": now_s, "is_simulated": True
                 })
                 return
@@ -1104,6 +1337,7 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
 
     def handle_get_cyber_state(self, conn: sqlite3.Connection, user: Dict[str, Any]) -> None:
         """Серверная изоляция данных рабочего контура строго по роли, владельцу и организации."""
+        expire_stale_claims(conn)
         role = user["role"]
         uid = user["id"]
         org = user["org_name"]
@@ -1229,7 +1463,7 @@ def run_auto_registry_sync_once() -> None:
 
 
 def start_autosync_worker(stop_event: threading.Event) -> None:
-    interval = max(300, parse_int(os.environ.get("CS_SYNC_INTERVAL_SEC", "21600"), 21600))
+    interval = max(300, parse_int(os.environ.get("CS_SYNC_INTERVAL_SEC", "3600"), 3600))
 
     def _loop() -> None:
         # Первая фоновая проверка при старте сервера

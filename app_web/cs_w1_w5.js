@@ -318,14 +318,14 @@
           '<div><h1 class="view-h1">' + esc(proj.title) + '</h1><p class="view-lead">' + esc(proj.ownerOrg) + ' · Контур: ' + esc(proj.runtimeType) + ' (' + esc(proj.targetUrl) + ')' + (proj.isNda ? ' · NDA' : '') + '</p></div>' +
           '<div class="clean-row-actions">' +
             (canRetest && proj.kind === "polygon" && (proj.buildStatus === "unverified" || proj.buildStatus === "tested_with_defects")
-              ? '<button type="button" class="btn-primary" data-csact="retest-project" data-proj="' + esc(proj.id) + '">Провести повторную проверку (' + esc(proj.latestVersion) + ')</button>' : '') +
+              ? '<button type="button" class="btn-primary" data-csact="retest-project" data-proj="' + esc(proj.id) + '" data-ver="' + esc(proj.latestVersion) + '">Провести повторную проверку (' + esc(proj.latestVersion) + ')</button>' : '') +
             (canUpload && proj.kind === "polygon"
               ? '<button type="button" class="btn-secondary" data-csact="open-modal-build" data-proj="' + esc(proj.id) + '">' + IC.plus + '<span>Загрузить новую сборку</span></button>' : '') +
           '</div>' +
         '</div>' +
         (proj.kind === "polygon" ? (
           '<div class="status-note ' + (elig.allowed ? "ok" : "") + '"><strong>Киберпаспорт (' + esc(proj.latestVersion) + '):</strong> ' +
-            (elig.allowed ? (elig.issued ? 'Выдан и подтвержден.' : 'Повторная проверка пройдена чисто - можно выпустить Киберпаспорт в разделе Отчетов.') : esc(elig.reason)) +
+            (elig.allowed ? (elig.issued ? (elig.passportKind === "demo" ? 'Выдан демонстрационный паспорт (демо-хеш).' : 'Выдан и подтвержден.') : (elig.isDemo ? 'Повторная проверка пройдена, но SHA-256 демонстрационный (доступен только демо-паспорт).' : 'Повторная проверка пройдена чисто - можно выпустить Киберпаспорт в разделе Отчетов.')) : esc(elig.reason)) +
           '</div>'
         ) : '') +
         '<h2 class="section-heading">Неизменяемые версии и сборки (SQLite)</h2>' +
@@ -413,7 +413,7 @@
               '<select id="csPassportProj" class="field-select">' + poly.map(function (p) { return '<option value="' + p.id + '" ' + (p.id === ppProj.id ? "selected" : "") + '>' + esc(p.title) + '</option>'; }).join("") + '</select>' +
             '</div>' +
             (elig.allowed
-              ? '<div class="status-note ok"><strong>Повторная проверка пройдена (0 крит. / 0 выс.).</strong><div class="meta-text" style="margin-top:4px;">SHA-256: <code>' + esc(ppProj.latestSha256) + '</code>' + (ppProj.sha256IsDemo ? ' (Демо-хеш)' : '') + '</div>' + (isL2 && !elig.issued ? '<div style="margin-top:10px;"><button type="button" class="btn-primary" data-csact="issue-passport" data-pid="' + ppProj.id + '">Выпустить Киберпаспорт</button></div>' : '') + (elig.issued ? '<div style="margin-top:8px;"><strong>Статус: Киберпаспорт выдан.</strong></div>' : '') + '</div>'
+              ? '<div class="status-note ok"><strong>Повторная проверка пройдена (0 крит. / 0 выс.).</strong><div class="meta-text" style="margin-top:4px;">SHA-256: <code>' + esc(ppProj.latestSha256) + '</code>' + (ppProj.sha256IsDemo ? ' (Демо-хеш: достоверный паспорт недоступен без бинарного артефакта)' : ' (SHA-256 бинарного артефакта)') + '</div>' + (isL2 && !elig.issued ? '<div style="margin-top:10px;"><button type="button" class="btn-primary" data-csact="issue-passport" data-pid="' + ppProj.id + '" data-kind="' + (ppProj.sha256IsDemo ? 'demo' : 'verified') + '">' + (ppProj.sha256IsDemo ? 'Выпустить демо-паспорт' : 'Выпустить Киберпаспорт') + '</button></div>' : '') + (elig.issued ? '<div style="margin-top:8px;"><strong>Статус: ' + (ppProj.passportKind === 'demo' || ppProj.sha256IsDemo ? 'Демонстрационный Киберпаспорт выдан (не для промышленного допуска).' : 'Киберпаспорт выдан.') + '</strong></div>' : '') + '</div>'
               : '<div class="status-note crit"><strong>Выпуск заблокирован:</strong> ' + esc(elig.reason) + '<div style="margin-top:10px;"><button type="button" class="btn-secondary" data-csact="open-project" data-proj="' + ppProj.id + '">К сборкам проекта</button></div></div>') +
           '</div>'
         );
@@ -429,8 +429,8 @@
             rep.examRubric.map(function (c, i) {
               return '<label class="consent-toggle" style="padding:6px 0;"><input type="checkbox" data-csact="toggle-rubric" data-rid="' + rep.id + '" data-idx="' + i + '" ' + (c.checked ? "checked" : "") + ' ' + (!isL2 ? "disabled" : "") + ' /><span>' + esc(c.label) + '</span></label>';
             }).join("") +
-            '<div class="status-note ' + (score >= 5 ? "ok" : "warn") + '">Оценка: ' + score + '/6 · Порог: 5/6' + (rep.l2_2Verified ? " · Сверка L2-2 подтверждена" : "") + (rep.scosExported ? " · Выгружено (эмулятор СЦОС)" : "") + '</div>' +
-            (isL2 ? '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn-secondary" data-csact="verify-l2-2" data-rid="' + rep.id + '">Подтвердить сверку L2-2</button><button type="button" class="btn-primary" data-csact="export-scos" data-rid="' + rep.id + '" ' + (score >= 5 ? "" : "disabled") + '>Экспорт в СЦОС (имитация)</button></div>' : '') +
+            '<div class="status-note ' + (score >= 5 ? "ok" : "warn") + '">Оценка: ' + score + '/6 · Порог: 5/6' + (rep.l2_2Verified ? " · Сверка L2-2 подтверждена вторым экспертом" : " · Требуется сверка L2-2 от второго эксперта") + (rep.scosExported ? " · Выгружено (эмулятор СЦОС)" : "") + '</div>' +
+            (isL2 ? '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn-secondary" data-csact="verify-l2-2" data-rid="' + rep.id + '">Подтвердить сверку L2-2</button><button type="button" class="btn-primary" data-csact="export-scos" data-rid="' + rep.id + '" ' + (score >= 5 && rep.l2_2Verified ? "" : "disabled") + '>Экспорт в СЦОС (имитация)</button></div>' : '') +
           '</div>'
         );
       }

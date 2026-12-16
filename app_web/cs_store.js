@@ -181,7 +181,9 @@
           openHigh: sp.open_high,
           retestedAt: sp.retested_at,
           retestedRunId: sp.retested_run_id,
+          retestEvidence: sp.retest_evidence,
           passportIssued: !!sp.passport_issued,
+          passportKind: sp.passport_kind,
           builds: buildsByProj[sp.id] || []
         };
       });
@@ -209,7 +211,9 @@
           proofs: r.proofs || [],
           examRubric: r.exam_rubric || [],
           examScore: r.exam_score,
+          gradedByUserId: r.graded_by_user_id,
           l2_2Verified: !!r.l2_2_verified,
+          l2_2ByUserId: r.l2_2_by_user_id,
           scosExported: !!r.scos_exported
         };
       });
@@ -247,7 +251,15 @@
       if (proj.buildStatus !== "clean_retested" && proj.buildStatus !== "passport_issued") {
         return { allowed: false, reason: "Требуется подтвержденная повторная проверка." };
       }
-      return { allowed: true, issued: proj.passportIssued || proj.buildStatus === "passport_issued" };
+      if (!proj.retestedAt || !proj.retestedRunId) {
+        return { allowed: false, reason: "Отсутствует зафиксированный прогон повторного тестирования." };
+      }
+      return {
+        allowed: true,
+        isDemo: !!proj.sha256IsDemo,
+        passportKind: proj.passportKind,
+        issued: proj.passportIssued || proj.buildStatus === "passport_issued"
+      };
     }
   };
 

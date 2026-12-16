@@ -243,11 +243,11 @@ def init_schema(conn: sqlite3.Connection) -> None:
         CREATE TABLE IF NOT EXISTS rating_weights (
             id INTEGER PRIMARY KEY CHECK (id = 1),
             w_total_events REAL NOT NULL DEFAULT 20.0,
-            w_recent_year_events REAL NOT NULL DEFAULT 25.0,
-            w_total_days REAL NOT NULL DEFAULT 10.0,
+            w_recent_year_events REAL NOT NULL DEFAULT 20.0,
+            w_total_days REAL NOT NULL DEFAULT 15.0,
             w_recent_year_days REAL NOT NULL DEFAULT 15.0,
-            w_unique_audiences REAL NOT NULL DEFAULT 20.0,
-            w_tenure_years REAL NOT NULL DEFAULT 10.0,
+            w_unique_audiences REAL NOT NULL DEFAULT 15.0,
+            w_tenure_years REAL NOT NULL DEFAULT 15.0,
             w_cyber_mentorship REAL NOT NULL DEFAULT 0.0,
             updated_at TEXT NOT NULL,
             updated_by TEXT NOT NULL
@@ -303,7 +303,9 @@ def init_schema(conn: sqlite3.Connection) -> None:
             open_high INTEGER NOT NULL DEFAULT 0,
             retested_at TEXT DEFAULT NULL,
             retested_run_id TEXT DEFAULT NULL,
-            passport_issued INTEGER NOT NULL DEFAULT 0
+            retest_evidence TEXT DEFAULT NULL,
+            passport_issued INTEGER NOT NULL DEFAULT 0,
+            passport_kind TEXT DEFAULT NULL
         );
 
         CREATE TABLE IF NOT EXISTS cyber_builds (
@@ -316,6 +318,8 @@ def init_schema(conn: sqlite3.Connection) -> None:
             open_crit INTEGER NOT NULL DEFAULT 0,
             open_high INTEGER NOT NULL DEFAULT 0,
             run_id TEXT DEFAULT NULL,
+            retest_evidence TEXT DEFAULT NULL,
+            passport_kind TEXT DEFAULT NULL,
             uploaded_at TEXT NOT NULL,
             UNIQUE (project_id, version)
         );
@@ -362,7 +366,9 @@ def init_schema(conn: sqlite3.Connection) -> None:
             proofs_json TEXT NOT NULL DEFAULT '[]',
             rubric_json TEXT NOT NULL DEFAULT '[]',
             exam_score INTEGER DEFAULT NULL,
+            graded_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
             l2_2_verified INTEGER NOT NULL DEFAULT 0,
+            l2_2_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
             scos_exported INTEGER NOT NULL DEFAULT 0
         );
 
@@ -426,7 +432,7 @@ def seed_database(conn: sqlite3.Connection) -> None:
         conn.execute(
             """
             INSERT INTO rating_weights (id, w_total_events, w_recent_year_events, w_total_days, w_recent_year_days, w_unique_audiences, w_tenure_years, w_cyber_mentorship, updated_at, updated_by)
-            VALUES (1, 20.0, 25.0, 10.0, 15.0, 20.0, 10.0, 0.0, ?, 'system_init')
+            VALUES (1, 20.0, 20.0, 15.0, 15.0, 15.0, 15.0, 0.0, ?, 'system_init')
             """,
             (now_str,),
         )
@@ -540,6 +546,7 @@ def seed_database(conn: sqlite3.Connection) -> None:
             ],
         )
         i_uid = user_ids.get("intern")
+        m_uid = user_ids.get("moderator")
         conn.executemany(
             """
             INSERT INTO cyber_tasks (id, bucket, kind, project_id, chat_id, title, project_name, version, sla_note, ttl_hours, blind_exam, assigned_user_id, assigned_name, claimed_at)
@@ -548,8 +555,8 @@ def seed_database(conn: sqlite3.Connection) -> None:
             [
                 ("t-204", "available", "polygon", "proj-bot", "chat-new-proj", "Аудит системного промпта чат-бота", "Чат-бот аптеки (NDA)", "v1.0", "Бронь на 24 ч", 24, 0, None, None, None),
                 ("t-209", "available", "soc", "proj-ou15", None, "Разбор всплеска 401 на LDAP-прокси", "Лицей N64 (ОУ-064)", "Шлюз ОУ-064", "Реакция 30 мин", 24, 0, None, None, None),
-                ("t-mine-1", "mine", "polygon", "proj-portal", "chat-portal-auth", "Аудит авторизации и расписания", "Портал колледжа", "v1.2", "Бронь 24 ч", 21, 0, i_uid, "Петров Антон Игоревич", now_str),
-                ("t-mine-2", "mine", "soc", "proj-ou15", "chat-soc-1042", "И-1042 · Сбой входа /auth", "ОУ-015 · Школа N15", "Шлюз ОУ-015", "Бронь 24 ч", 19, 0, i_uid, "Петров Антон Игоревич", now_str),
+                ("t-mine-1", "mine", "polygon", "proj-portal", "chat-portal-auth", "Аудит авторизации и расписания", "Портал колледжа", "v1.2", "Бронь 24 ч", 24, 0, i_uid, "Петров Антон Игоревич", now_str),
+                ("t-mine-2", "mine", "soc", "proj-ou15", "chat-soc-1042", "И-1042 · Сбой входа /auth", "ОУ-015 · Школа N15", "Шлюз ОУ-015", "Бронь 24 ч", 24, 0, i_uid, "Петров Антон Игоревич", now_str),
                 ("t-exam-1049", "mine", "exam", "proj-ou15", "chat-soc-1049", "И-1049 · Контрольный разбор SSH (У-004)", "Зачет без ИИ (blind_no_ai)", "У-004 · Зачет", "Зачетное задание", 6, 1, i_uid, "Петров Антон Игоревич", now_str),
             ],
         )
@@ -567,8 +574,8 @@ def seed_database(conn: sqlite3.Connection) -> None:
         ], ensure_ascii=False)
         conn.executemany(
             """
-            INSERT INTO cyber_reports (id, project_id, author_user_id, build_version, title, kind, status, author_name, summary, remediation, proofs_json, rubric_json, exam_score)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO cyber_reports (id, project_id, author_user_id, build_version, title, kind, status, author_name, summary, remediation, proofs_json, rubric_json, exam_score, graded_by_user_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 ("rep-portal-auth", "proj-portal", i_uid, "v1.2", "Отчет по проверке Портала колледжа", "polygon", "draft", "Антон Петров (L1)",
@@ -578,19 +585,19 @@ def seed_database(conn: sqlite3.Connection) -> None:
                      {"id": "pr-1", "label": "PoC F-01: GET /api/group/14 (HTTP 200)", "included": True},
                      {"id": "pr-2", "label": "Дифф патча routes/schedule.ts:61", "included": True},
                      {"id": "pr-3", "label": "PoC F-02: POST /api/admin/users alg=none", "included": True}
-                 ], ensure_ascii=False), "[]", None),
+                 ], ensure_ascii=False), "[]", None, None),
                 ("rep-soc-1042", "proj-ou15", i_uid, "Шлюз ОУ-015", "Разбор инцидента И-1042 (ОУ-015 · /auth)", "soc", "submitted", "Антон Петров (L1)",
                  "Массовые ошибки 502 на маршруте /auth вызваны истечением срока действия TLS-сертификата. Инструкция из 3 шагов передана в ОУ-015.",
                  "Перевыпуск TLS через update-cert.sh, reload nginx и автосверка порта 443.",
                  json.dumps([
                      {"id": "pr-s1", "label": "Лог proxy-ou15: 4x HTTP 502 SSL_cert_expired [PII: masked]", "included": True},
                      {"id": "pr-s2", "label": "Отметка контрольного маяка S40 (canary-ou15-02)", "included": True}
-                 ], ensure_ascii=False), "[]", None),
+                 ], ensure_ascii=False), "[]", None, None),
                 ("rep-exam-1049", "proj-ou15", i_uid, "У-004 · Зачет", "Зачетная работа И-1049 (режим blind_no_ai)", "exam", "submitted", "Антон Петров (L1)",
                  "По сырым логам ssh-u004 зафиксировано 27 попыток перебора пароля root/admin с адреса 198.51.100.77.",
                  "Включить PasswordAuthentication no и настроить fail2ban.",
                  json.dumps([{"id": "pr-e1", "label": "Сырой лог ssh-u004: 27 попыток SSH brute [PII: masked]", "included": True}], ensure_ascii=False),
-                 default_rubric, 5),
+                 default_rubric, 5, m_uid),
             ],
         )
         conn.executemany(

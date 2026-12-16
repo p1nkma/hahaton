@@ -794,12 +794,14 @@
           chat.expandedLogId = chat.expandedLogId === lid ? null : lid;
         } else if (csa === "execute-stand-req") {
           var pStand = csEl.getAttribute("data-proj") || "proj-portal";
-          var probe = await api("/api/cyber/stand/probe", { method: "POST", body: JSON.stringify({ project_id: pStand, preset: CS.standPreset }) });
+          var sProj = CS.projects.find(function (p) { return p.id === pStand; });
+          var probe = await api("/api/cyber/stand/probe", { method: "POST", body: JSON.stringify({ project_id: pStand, version: sProj ? sProj.latestVersion : "", preset: CS.standPreset }) });
           CS.standLastResp = probe;
           toast("Запрос выполнен через локальный эмулятор стенда и сохранен в БД.");
         } else if (csa === "retest-project") {
           var rpId = csEl.getAttribute("data-proj");
-          var rt = await api("/api/cyber/projects/" + encodeURIComponent(rpId) + "/retest", { method: "POST", body: JSON.stringify({ open_crit: 0, open_high: 0 }) });
+          var rpVer = csEl.getAttribute("data-ver") || "";
+          var rt = await api("/api/cyber/projects/" + encodeURIComponent(rpId) + "/retest", { method: "POST", body: JSON.stringify({ version: rpVer, evidence: "Подтвержденная повторная проверка сборки " + rpVer + " без открытых уязвимостей", open_crit: 0, open_high: 0 }) });
           await loadCyber();
           toast("Повторная проверка завершена (" + rt.run_id + "): уязвимости не найдены.");
         } else if (csa === "simulate-stand-err") {
@@ -868,8 +870,9 @@
           await api("/api/cyber/reports/" + encodeURIComponent(csEl.getAttribute("data-rid")) + "/action", { method: "POST", body: JSON.stringify({ action: "export_scos" }) });
           await loadCyber(); toast("Результат экспорта (имитация шлюза СЦОС) сохранен в БД.");
         } else if (csa === "issue-passport") {
-          await api("/api/cyber/projects/" + encodeURIComponent(csEl.getAttribute("data-pid")) + "/passport", { method: "POST", body: "{}" });
-          await loadCyber(); toast("Киберпаспорт выпущен.");
+          var pKind = csEl.getAttribute("data-kind") || "verified";
+          await api("/api/cyber/projects/" + encodeURIComponent(csEl.getAttribute("data-pid")) + "/passport", { method: "POST", body: JSON.stringify({ passport_kind: pKind }) });
+          await loadCyber(); toast(pKind === "demo" ? "Выпущен демонстрационный Киберпаспорт." : "Достоверный Киберпаспорт выпущен.");
         } else if (csa === "open-modal-project") { CS.modal = "new_project"; }
         else if (csa === "open-modal-build") { CS.activeProjectId = csEl.getAttribute("data-proj"); CS.modal = "new_build"; }
         else if (csa === "close-modal") { CS.modal = null; }
@@ -879,19 +882,33 @@
           var pRt = document.getElementById("csProjRt").value;
           var pUrl = document.getElementById("csProjUrl").value;
           var pFileEl = document.getElementById("csProjArtifact");
-          var pArtifact = (pFileEl && pFileEl.files && pFileEl.files[0]) ? await pFileEl.files[0].text() : null;
-          var pRes = await api("/api/cyber/projects", { method: "POST", body: JSON.stringify({ title: pTitle, version: pVer, runtime_type: pRt, target_url: pUrl, artifact_content: pArtifact }) });
+          var pB64 = null;
+          if (pFileEl && pFileEl.files && pFileEl.files[0]) {
+            var pBuf = await pFileEl.files[0].arrayBuffer();
+            var pBytes = new Uint8Array(pBuf);
+            var pBin = "";
+            for (var pi = 0; pi < pBytes.length; pi += 0x8000) pBin += String.fromCharCode.apply(null, pBytes.subarray(pi, pi + 0x8000));
+            pB64 = btoa(pBin);
+          }
+          var pRes = await api("/api/cyber/projects", { method: "POST", body: JSON.stringify({ title: pTitle, version: pVer, runtime_type: pRt, target_url: pUrl, artifact_base64: pB64 }) });
           CS.modal = null;
           await loadCyber();
           CS.activeProjectId = pRes.id;
           state.view = "w1_proj";
-          toast("Проект «" + pTitle + "» создан (статус сборки: непроверенная).");
+          toast("Проект «" + pTitle + "» создан (" + (pRes.sha256_is_demo ? "демо-хеш" : "SHA-256 файла") + ", статус: непроверенная).");
         } else if (csa === "submit-new-build") {
           var bpId = csEl.getAttribute("data-proj");
           var bVer = (document.getElementById("csBuildVer").value || "").trim();
           var bFileEl = document.getElementById("csBuildArtifact");
-          var bArtifact = (bFileEl && bFileEl.files && bFileEl.files[0]) ? await bFileEl.files[0].text() : null;
-          var bRes = await api("/api/cyber/projects/" + encodeURIComponent(bpId) + "/builds", { method: "POST", body: JSON.stringify({ version: bVer, artifact_content: bArtifact }) });
+          var bB64 = null;
+          if (bFileEl && bFileEl.files && bFileEl.files[0]) {
+            var bBuf = await bFileEl.files[0].arrayBuffer();
+            var bBytes = new Uint8Array(bBuf);
+            var bBin = "";
+            for (var bi = 0; bi < bBytes.length; bi += 0x8000) bBin += String.fromCharCode.apply(null, bBytes.subarray(bi, bi + 0x8000));
+            bB64 = btoa(bBin);
+          }
+          var bRes = await api("/api/cyber/projects/" + encodeURIComponent(bpId) + "/builds", { method: "POST", body: JSON.stringify({ version: bVer, artifact_base64: bB64 }) });
           CS.modal = null;
           await loadCyber();
           toast("Сборка " + bVer + " зарегистрирована (" + (bRes.sha256_is_demo ? "демо-хеш" : "SHA-256 файла") + ", требуется повторная проверка).");
