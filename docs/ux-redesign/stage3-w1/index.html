@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>КиберЩит-55 · Этап III: Визуальная система «Бетон и металл» (W1 · 3 состояния)</title>
+  <link rel="icon" href="data:," />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./w1.css" />
+</head>
+<body>
+  <!-- Служебная панель Этапа III: переключение строго 3 проверяемых состояний W1 -->
+  <div class="stage3-bar" role="region" aria-label="Проверка 3 состояний W1 Этапа III">
+    <div class="stage3-bar-group">
+      <span class="stage3-label">ЭТАП III · БЕТОН И МЕТАЛЛ (W1)</span>
+      <div class="segmented-track" id="stateTrack" role="tablist" aria-label="Состояния W1">
+        <button type="button" class="seg-btn" data-w1-preset="new_chat">1. Новый чат</button>
+        <button type="button" class="seg-btn" data-w1-preset="active_chat">2. Активный диалог</button>
+        <button type="button" class="seg-btn" data-w1-preset="tech_diff">3а. Сплит: Дифф находки</button>
+        <button type="button" class="seg-btn" data-w1-preset="tech_compact">3б. Сплит: Краткая (34%)</button>
+        <button type="button" class="seg-btn" data-w1-preset="tech_logs">3в. Сплит: Логи (66%)</button>
+      </div>
+    </div>
+    <div class="stage3-bar-group">
+      <span class="stage3-label">Роль в W1:</span>
+      <div class="segmented-track" id="roleTrack">
+        <button type="button" class="seg-btn" data-role="l1">Стажер</button>
+        <button type="button" class="seg-btn" data-role="l2">Эксперт</button>
+        <button type="button" class="seg-btn" data-role="partner">Заказчик</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="stage3Root" class="w1-shell"></div>
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <script src="./icons.js"></script>
+  <script src="./w1.js"></script>
+</body>
+</html>

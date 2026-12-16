@@ -1,0 +1,81 @@
+/* Этап III: Дизайн-токены «Бетон и металл» + концентрическая геометрия Figma UI-Kit
+   Строгое разделение цветовой семантики:
+   - Активный пункт навигации: стальной сланец (#778899 / steel surface)
+   - Основное действие (Primary CTA): графитовый металл (#21262B)
+   - Критическая угроза / СТОП-кран: приглушенный кармин (#A83232) - никогда не пересекается с навигацией и CTA
+*/
+
+:root {
+  /* Типографика (Golos Text / Google Sans + JetBrains Mono) */
+  --font-sans: "Golos Text", "Google Sans", "Noto Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
+
+  /* Базовая палитра заказчика «Бетон и металл» */
+  --metal-dark: #21262B;
+  --metal-dark-elev: #2B3138;
+  --metal-dark-hover: #343B43;
+  --metal-border: #383F47;
+
+  --concrete-mid: #A9A9A9;
+  --concrete-light: #F1F1F1;
+  --steel-slate: #778899;
+
+  /* Иерархия светлых архитектурных поверхностей */
+  --surface-canvas: #F1F1F1;       /* Основной фон рабочей области (светлый бетон) */
+  --surface-elevated: #FAFAFA;     /* Карточка композера, верхняя полоса, правая панель */
+  --surface-card: #FFFFFF;         /* Лист кода / диффа / реплика пользователя */
+  --surface-subtle: #E6E8EB;       /* Вторичные плашки, заголовки таблиц, треки */
+  --surface-hover: #DDE0E4;
+
+  /* Текст на светлых поверхностях (контраст AAA/AA) */
+  --ink-primary: #21262B;
+  --ink-secondary: #485058;
+  --ink-muted: #66707A;
+
+  /* Текст на темном металле (боковая панель) */
+  --rail-bg: #21262B;
+  --rail-ink: #F1F1F1;
+  --rail-ink-muted: #A9A9A9;
+  --rail-active-bg: rgba(119, 136, 153, 0.22);
+  --rail-active-border: #778899;
+
+  /* Границы и разделители (#A9A9A9 и производные) */
+  --border-hairline: #DCDFE3;
+  --border-concrete: #A9A9A9;
+  --border-strong: #778899;
+
+  /* Интерактивные акценты */
+  --cta-primary-bg: #21262B;
+  --cta-primary-hover: #14181C;
+  --cta-primary-ink: #F1F1F1;
+
+  --accent-steel: #778899;
+  --accent-steel-soft: rgba(119, 136, 153, 0.14);
+  --accent-steel-border: rgba(119, 136, 153, 0.45);
+
+  /* Семантические статусы (строго отделены от #778899 и #21262B) */
+  --status-crit-ink: #992B2B;
+  --status-crit-marker: #A83232;
+  --status-crit-bg: rgba(168, 50, 50, 0.08);
+  --status-crit-border: rgba(168, 50, 50, 0.28);
+
+  --status-warn-ink: #7E5114;
+  --status-warn-marker: #9A641E;
+  --status-warn-bg: rgba(154, 100, 30, 0.09);
+  --status-warn-border: rgba(154, 100, 30, 0.30);
+
+  --status-ok-ink: #1F5742;
+  --status-ok-marker: #2A6B52;
+  --status-ok-bg: rgba(42, 107, 82, 0.09);
+  --status-ok-border: rgba(42, 107, 82, 0.28);
+
+  /* Концентрические скругления (R_outer = R_inner + padding) */
+  --radius-chip: 6px;
+  --radius-control: 8px;
+  --radius-track: 10px;
+  --radius-surface: 14px;
+
+  /* Деликатные тени только для всплывающих слоев */
+  --shadow-popover: 0 10px 26px rgba(33, 38, 43, 0.14);
+  --shadow-composer: 0 2px 10px rgba(33, 38, 43, 0.05);
+}
