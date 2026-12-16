@@ -1,3 +1,4 @@
+export * from "./icons";
 export * from "./atoms/Button";
 export * from "./atoms/Badge";
 export * from "./atoms/Card";
@@ -10,4 +11,3 @@ export * from "./molecules/StatusStrip";
 export * from "./molecules/Tabs";
 export * from "./organisms/SlideOverDrawer";
 export * from "./organisms/ModalDialog";
-export * from "./organisms/AgentChatDock";

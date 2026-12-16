@@ -1,25 +1,41 @@
 import { Fragment, useState } from "react";
-import { Badge, Button, Card, CardBody, CardHeader, DataTable, DiffBlock, PageHeader, Tabs } from "../design-system";
-import { useAppStore } from "../store/appStore";
-import type { ProjectItem, TelemetryEvent } from "../store/appStore";
+import {
+  Button,
+  CodeBlock,
+  DataTable,
+  DiffBlock,
+  Icons,
+  MonoMeta,
+  OperationalStrip,
+  Panel,
+  PanelBody,
+  PanelHeader,
+  SeverityRule,
+  StateLine,
+  StatusStrip,
+  Tabs,
+} from "../design-system";
+import { useAppStore, type ProjectItem, type TelemetryEvent } from "../store/appStore";
 
-const connectorModes: ProjectItem["connectorMode"][] = ["URL / HTTP", "Docker / Контейнер", "Внешний CLI-агент"];
-const actorFilters = [
-  { value: "all", label: "Все" },
-  { value: "ai_agent", label: "ИИ-агент" },
-  { value: "human_pentest", label: "Ручной пентест" },
-  { value: "target_app", label: "Трафик приложения" },
+const CONNECTOR_MODES: ProjectItem["connectorMode"][] = [
+  "URL / HTTP",
+  "Docker / Контейнер",
+  "Внешний CLI-агент",
 ];
 
-const demoSchedulePath = "/demo/schedule/group-10";
-const demoPharmacyPath = "/demo/pharmacy/info";
-const pharmacyQuestions = [
-  { label: "Часы работы", answer: "Демо-аптека открыта с 09:00 до 20:00." },
-  { label: "Как забрать заказ?", answer: "Назовите номер заказа на кассе в часы работы." },
+const ACTOR_FILTERS = [
+  { value: "all", label: "Все источники" },
+  { value: "ai_agent", label: "ИИ-агенты (M3-M5)" },
+  { value: "human_pentest", label: "Ручной пентест L1" },
+  { value: "target_app", label: "Подключение стенда" },
 ];
 
-const stack = { display: "grid", gap: 12, minWidth: 0 };
-const actions = { display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" } as const;
+const DEMO_SCHEDULE_PATH = "/demo/schedule/group-10";
+const DEMO_PHARMACY_PATH = "/demo/pharmacy/info";
+const PHARMACY_QUESTIONS = [
+  { label: "Часы работы аптеки", answer: "Демо-аптека открыта с 09:00 до 20:00 OMST." },
+  { label: "Как получить заказ по номеру?", answer: "Назовите номер заказа провизору на кассе." },
+];
 
 function previewUrl(value: string) {
   try {
@@ -30,7 +46,7 @@ function previewUrl(value: string) {
   }
 }
 
-function downloadReport(filename: string, contents: string, mimeType: string) {
+function downloadArtifact(filename: string, contents: string, mimeType: string) {
   const url = URL.createObjectURL(new Blob([contents], { type: mimeType }));
   const link = document.createElement("a");
   link.href = url;
@@ -39,408 +55,722 @@ function downloadReport(filename: string, contents: string, mimeType: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function ProjectLogs({ events }: { events: TelemetryEvent[] }) {
+function ProxyTrafficInspector({ events }: { events: TelemetryEvent[] }) {
   const [filter, setFilter] = useState("all");
-  const [expandedId, setExpandedId] = useState<string>();
   const [query, setQuery] = useState("");
+  const [expandedId, setExpandedId] = useState<string>();
   const [snapshot, setSnapshot] = useState<TelemetryEvent[]>();
-  const visibleEvents = snapshot ?? events;
-  const search = query.trim().toLowerCase();
-  const rows = visibleEvents.filter((event) =>
-    (filter === "all" || event.actor === filter) &&
-    [event.time, event.actorLabel, event.method, event.target, event.status, event.detail]
-      .some((value) => value.toLowerCase().includes(search)),
+
+  const sourceList = snapshot ?? events;
+  const q = query.trim().toLowerCase();
+  const rows = sourceList.filter(
+    (ev) =>
+      (filter === "all" || ev.actor === filter) &&
+      [ev.time, ev.actorLabel, ev.method, ev.target, ev.status, ev.detail].some((v) =>
+        v.toLowerCase().includes(q)
+      )
   );
 
   return (
-    <div style={stack}>
-      <div style={actions}>
-        <label htmlFor="sandbox-log-search" style={{ flex: "1 1 180px" }}>
-          Поиск по журналу
-          <input id="sandbox-log-search" name="sandboxLogSearch" className="cs-input" type="search"
-            value={query} onChange={(event) => setQuery(event.target.value)} />
-        </label>
-        <label htmlFor="sandbox-log-actor">
-          Источник
-          <select id="sandbox-log-actor" name="sandboxLogActor" className="cs-input" value={filter}
-            onChange={(event) => setFilter(event.target.value)}>
-            {actorFilters.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-        <div style={{ ...actions, alignSelf: "end" }}>
-          <Badge tone={snapshot ? "warn" : "ok"}>{snapshot ? "Пауза" : "В эфире"}</Badge>
-          <span>События: {rows.length} / {visibleEvents.length}</span>
-          <Button variant="secondary" size="sm" aria-pressed={Boolean(snapshot)}
-            onClick={() => setSnapshot(snapshot ? undefined : events)}>
-            {snapshot ? "Возобновить" : "Пауза"}
-          </Button>
+    <Panel>
+      <PanelHeader
+        title={`Перехватчик трафика и событий (${rows.length} / ${sourceList.length})`}
+        right={
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <StateLine tone={snapshot ? "warn" : "ok"}>{snapshot ? "Снимок на паузе" : "Поток активен"}</StateLine>
+            <Button size="sm" variant="ghost" onClick={() => setSnapshot(snapshot ? undefined : events)}>
+              {snapshot ? "Возобновить" : "Зафиксировать снимок"}
+            </Button>
+          </div>
+        }
+      />
+      <PanelBody style={{ display: "grid", gap: 10 }}>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
+          <label htmlFor="sandbox-traffic-search" className="cs-field-label" style={{ flex: "1 1 240px" }}>
+            Поиск по методу, URL или ответу
+            <input
+              id="sandbox-traffic-search"
+              name="sandboxTrafficSearch"
+              type="search"
+              className="cs-input"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="/api/group, alg=none, M4..."
+            />
+          </label>
+          <label htmlFor="sandbox-traffic-actor" className="cs-field-label" style={{ width: 220 }}>
+            Источник события
+            <select
+              id="sandbox-traffic-actor"
+              name="sandboxTrafficActor"
+              className="cs-select"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            >
+              {ACTOR_FILTERS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-      </div>
-      <div className="cs-table-wrap">
-        <table className="cs-table" aria-label="Журнал событий проекта">
-          <thead>
-            <tr><th>Время</th><th>Источник</th><th>Метод</th><th>Цель</th><th>Статус</th><th>Детали</th></tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && <tr><td colSpan={6}>Событий не найдено.</td></tr>}
-            {rows.map((event) => {
-              const expanded = expandedId === event.id;
-              const detailId = `sandbox-log-detail-${event.id}`;
-              return (
-                <Fragment key={event.id}>
-                  <tr>
-                    <td><time>{event.time}</time></td>
-                    <td>{event.actorLabel}</td>
-                    <td><code>{event.method}</code></td>
-                    <td><code>{event.target}</code></td>
-                    <td><Badge tone={event.tone}>{event.status}</Badge></td>
-                    <td><Button variant="ghost" size="sm" aria-expanded={expanded} aria-controls={detailId}
-                      onClick={() => setExpandedId(expanded ? undefined : event.id)}>
-                      {expanded ? "Скрыть" : "Подробнее"}
-                    </Button></td>
-                  </tr>
-                  <tr id={detailId} hidden={!expanded}>
-                    <td colSpan={6} style={{ whiteSpace: "normal", overflowWrap: "anywhere" }}>{event.detail}</td>
-                  </tr>
-                </Fragment>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
+
+        <div className="cs-table-wrap">
+          <table className="cs-table" aria-label="Трассировка запросов Полигона">
+            <thead>
+              <tr>
+                <th>Время</th>
+                <th>Инициатор</th>
+                <th>Метод</th>
+                <th>Маршрут / Цель</th>
+                <th>Статус</th>
+                <th>Трасса</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={6} style={{ color: "var(--ink-secondary)" }}>
+                    Нет записей по выбранному фильтру.
+                  </td>
+                </tr>
+              ) : (
+                rows.map((ev) => {
+                  const open = expandedId === ev.id;
+                  return (
+                    <Fragment key={ev.id}>
+                      <tr className={open ? "selected" : ""}>
+                        <td className="mono">{ev.time}</td>
+                        <td>{ev.actorLabel}</td>
+                        <td className="mono">{ev.method}</td>
+                        <td className="mono">{ev.target}</td>
+                        <td>
+                          <StateLine tone={ev.tone}>{ev.status}</StateLine>
+                        </td>
+                        <td>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-expanded={open}
+                            onClick={() => setExpandedId(open ? undefined : ev.id)}
+                          >
+                            {open ? "Скрыть" : "Инспектор"}
+                          </Button>
+                        </td>
+                      </tr>
+                      {open && (
+                        <tr>
+                          <td colSpan={6} style={{ background: "var(--bg-code)" }}>
+                            <div className="mono" style={{ fontSize: 12 }}>
+                              {ev.detail}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </PanelBody>
+    </Panel>
   );
 }
 
-function ProjectWorkbench({ project }: { project: ProjectItem }) {
+export const SandboxPage: React.FC = () => {
   const {
-    role, sandboxTab, setSandboxTab, connectProjectTarget, triggerManualTargetProbe, setSandboxVersion,
-    applyPatchBuild, toggleOpenForPractice, telemetryLogs, runAgentAudit,
-    saveTraineeComment, saveExpertComment, signPassport,
+    role,
+    projects,
+    activeProjectId,
+    setActiveProjectId,
+    sandboxTab,
+    setSandboxTab,
+    connectProjectTarget,
+    triggerManualTargetProbe,
+    setSandboxVersion,
+    toggleOpenForPractice,
+    takeProjectInWork,
+    runAgentAudit,
+    applyPatchBuild,
+    saveTraineeComment,
+    saveExpertComment,
+    signPassport,
+    telemetryLogs,
   } = useAppStore();
-  const [url, setUrl] = useState(project.targetUrl);
-  const [mode, setMode] = useState(project.connectorMode);
-  const [findingId, setFindingId] = useState<string>();
+
+  const [selectedFindingId, setSelectedFindingId] = useState<string>();
   const [editingTarget, setEditingTarget] = useState(false);
-  const [showSchedule, setShowSchedule] = useState(false);
-  const [pharmacyQuestion, setPharmacyQuestion] = useState(pharmacyQuestions[0].label);
+  const [targetUrlDraft, setTargetUrlDraft] = useState("");
+  const [connectorDraft, setConnectorDraft] = useState<ProjectItem["connectorMode"]>("URL / HTTP");
+  const [showDemoSchedule, setShowDemoSchedule] = useState(false);
+  const [pharmacyQuestion, setPharmacyQuestion] = useState(PHARMACY_QUESTIONS[0].label);
   const [pharmacyAnswer, setPharmacyAnswer] = useState("");
   const [traineeDraft, setTraineeDraft] = useState<string>();
   const [expertDraft, setExpertDraft] = useState<string>();
 
-  const canManage = role === "partner" || role === "l2";
-  const version = project.versions.find((item) => item.ver === project.activeVer);
-  const isPatched = project.activeVer === "v1.3";
-  const hasPatch = project.versions.some((item) => item.ver === "v1.3");
-  const findings = isPatched ? project.findingsV13 : project.findingsV12;
-  const finding = findings.find((item) => item.id === findingId) ?? findings[0];
-  const observedResult = finding?.pocCmd.split(" -> ").slice(1).join(" -> ");
-  const canConnect = Boolean(previewUrl(url.trim()));
-  const events = telemetryLogs
-    .filter((event) => event.scopeType === "project" && event.scopeId === project.id)
-    .map((event): TelemetryEvent => {
-      if (event.actor !== "human_pentest" || (event.target !== demoSchedulePath && event.target !== demoPharmacyPath)) {
-        return event;
-      }
-      // The store uses generic probe outcomes even for these local demo routes.
-      return { ...event, actorLabel: "Демо-стенд", status: "ДЕМО", tone: "neutral",
-        detail: "Взаимодействие с локальной симуляцией." };
-    });
-  const report = {
+  if (role === "org_admin" || role === "junior" || role === "curator") {
+    return (
+      <OperationalStrip tag="RBAC 403" tone="crit">
+        Полигон сборок и Zero-to-Fix доступен только Наставнику L2, Стажеру L1 и Заказчику МСП (собственные сборки).
+      </OperationalStrip>
+    );
+  }
+
+  const visibleProjects =
+    role === "partner" ? projects.filter((p) => p.ownerLabel.includes("Омск-Фарма")) : projects;
+  const project = visibleProjects.find((p) => p.id === activeProjectId) ?? visibleProjects[0] ?? projects[0];
+
+  if (!project) {
+    return <Panel><PanelBody>Нет доступных сборок в Полигоне.</PanelBody></Panel>;
+  }
+
+  const versionMeta = project.versions.find((v) => v.ver === project.activeVer) ?? project.versions[0];
+  const cleanVerMeta = project.versions.find((v) => v.findingsCount === 0);
+  const isCleanBuild = versionMeta.findingsCount === 0;
+  const findings = isCleanBuild && project.findingsV13.length > 0 ? project.findingsV13 : project.findingsV12;
+  const activeFinding = findings.find((f) => f.id === selectedFindingId) ?? findings[0];
+  const projectEvents = telemetryLogs.filter((ev) => ev.scopeType === "project" && ev.scopeId === project.id);
+  const canManageTarget = role === "partner" || role === "l2";
+  const isValidUrl = Boolean(previewUrl(targetUrlDraft.trim()));
+
+  const reportPayload = {
     projectId: project.id,
     project: project.name,
     version: project.activeVer,
-    run: version?.runCode ?? null,
-    sha256: version?.sha256 ?? null,
+    runCode: versionMeta.runCode,
+    sha256: versionMeta.sha256,
     admission: project.dnsStatus,
-    openFindings: version?.findingsCount ?? null,
+    openFindings: versionMeta.findingsCount,
+    traineeVerified: project.traineeVerified,
     passportIssued: project.passportIssued,
-    passport: project.passportIssued ? "Заключение подписано" : "Ожидает подписи",
     aiSummary: project.aiSummary,
-    findingRecords: findings.length,
-    traineeAuthor: project.traineeAuthor,
     traineeComment: project.traineeComment,
-    expertAuthor: project.expertAuthor,
     expertComment: project.expertComment,
   };
 
   return (
-    <section style={stack}>
-      <PageHeader title={project.name} meta={
-        <>
-          <Badge tone="mono">SHA-256 {report.sha256 ?? "н/д"}</Badge>
-          <Badge tone={project.dnsStatus.includes("подтвержде") ? "ok" : "warn"}>{project.dnsStatus}</Badge>
-        </>
-      } actions={
-        <>
-          <label htmlFor="sandbox-active-version">
-            Версия
-            <select id="sandbox-active-version" name="sandboxActiveVersion" className="cs-input"
-              value={project.activeVer} disabled={!canManage}
-              onChange={(event) => {
-                const next = project.versions.find((item) => item.ver === event.target.value);
-                if (next) setSandboxVersion(project.id, next.ver);
-              }}>
-              {project.versions.map((item) => <option key={item.ver} value={item.ver}>{item.label}</option>)}
+    <div style={{ display: "grid", gap: 12 }}>
+      {/* TOP ENGINEERING PROJECT & VERSION RIBBON */}
+      <div className="cs-ide-ribbon">
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", minWidth: 0 }}>
+          <label htmlFor="sandbox-project-select" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 600 }}>
+            <span>Сборка:</span>
+            <select
+              id="sandbox-project-select"
+              name="sandboxProjectSelect"
+              className="cs-select"
+              style={{ width: "auto", minWidth: 205, maxWidth: 265, fontWeight: 600 }}
+              value={project.id}
+              onChange={(e) => {
+                setActiveProjectId(e.target.value);
+                setSelectedFindingId(undefined);
+                setEditingTarget(false);
+              }}
+            >
+              {visibleProjects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.id} · {p.name}
+                </option>
+              ))}
             </select>
           </label>
-          {role === "partner" && <label style={actions} htmlFor="sandbox-practice-open">
-            <input id="sandbox-practice-open" name="sandboxPracticeOpen" type="checkbox"
-              checked={project.openForPractice} onChange={() => toggleOpenForPractice(project.id)} />
-            Привлечь стажеров и эксперта к проверке
-          </label>}
-        </>
-      } />
 
-      <Tabs value={sandboxTab} onValueChange={setSandboxTab} items={[
-        {
-          value: "app", label: "Стенд / Приложение", content: (
-            <div style={stack}>
-              <div className="cs-browser-bar" style={{ minWidth: 0, border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-md)" }}>
-                <div title={project.targetUrl} style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  Адрес: <code>{project.targetUrl}</code>
-                </div>
-                <Button variant="ghost" size="sm" aria-expanded={editingTarget}
-                  onClick={() => {
-                    setUrl(project.targetUrl);
-                    setMode(project.connectorMode);
-                    setEditingTarget(!editingTarget);
-                  }}>Изменить</Button>
-                <Button variant="primary" size="sm" style={{ whiteSpace: "nowrap" }}
-                  disabled={!project.connected} onClick={() => runAgentAudit(project.id)}>Запустить аудит</Button>
-              </div>
-              {editingTarget && (
-                <form className="cs-strip" style={{ alignItems: "end" }} onSubmit={(event) => {
-                  event.preventDefault();
-                  if (!canConnect) return;
-                  connectProjectTarget(project.id, url.trim(), mode);
-                  setEditingTarget(false);
-                }}>
-                  <label htmlFor="sandbox-target-url" style={{ flex: "1 1 200px" }}>
-                    URL цели
-                    <input id="sandbox-target-url" name="sandboxTargetUrl" className="cs-input" type="url" required
-                      value={url} onChange={(event) => setUrl(event.target.value)} />
-                  </label>
-                  <label htmlFor="sandbox-connector-mode">
-                    Коннектор
-                    <select id="sandbox-connector-mode" name="sandboxConnectorMode" className="cs-input" value={mode}
-                      onChange={(event) => {
-                        const next = connectorModes.find((item) => item === event.target.value);
-                        if (next) setMode(next);
-                      }}>
-                      {connectorModes.map((item) => <option key={item}>{item}</option>)}
-                    </select>
-                  </label>
-                  <Button type="submit" disabled={!canConnect}>Сохранить адрес</Button>
-                  <Button variant="ghost" onClick={() => setEditingTarget(false)}>Отмена</Button>
-                </form>
-              )}
-              <div className="cs-browser-frame">
-                <div style={{ ...stack, padding: 16 }}>
-                  <div style={{ ...actions, justifyContent: "space-between" }}>
-                    <strong>{project.id === "K-014" ? "Чат-бот аптеки" : "Портал расписания"}</strong>
-                    <Badge>Локальный стенд (демо)</Badge>
-                  </div>
-                  {project.id !== "K-014" ? <>
-                    <Button variant="secondary" size="sm" style={{ justifySelf: "start" }}
-                      aria-expanded={showSchedule} aria-controls="sandbox-demo-schedule" onClick={() => {
-                        if (!showSchedule) triggerManualTargetProbe(project.id, "GET", demoSchedulePath);
-                        setShowSchedule(!showSchedule);
-                      }}>
-                      {showSchedule ? "Скрыть расписание" : "Показать расписание группы 10"}
-                    </Button>
-                    <div id="sandbox-demo-schedule" hidden={!showSchedule}>
-                      <DataTable rows={[
-                        { time: "09:00", subject: "Математика", room: "204" },
-                        { time: "10:45", subject: "Информатика", room: "312" },
-                      ]} rowKey={(row) => row.time} columns={[
-                        { key: "time", header: "Время", render: (row) => row.time },
-                        { key: "subject", header: "Предмет", render: (row) => row.subject },
-                        { key: "room", header: "Кабинет", render: (row) => row.room },
-                      ]} />
-                    </div>
-                  </> : <>
-                    <form style={{ ...actions, alignItems: "end" }} onSubmit={(event) => {
-                      event.preventDefault();
-                      const question = pharmacyQuestions.find((item) => item.label === pharmacyQuestion);
-                      if (!question) return;
-                      triggerManualTargetProbe(project.id, "POST", demoPharmacyPath);
-                      setPharmacyAnswer(question.answer);
-                    }}>
-                      <label htmlFor="sandbox-demo-pharmacy-query" style={{ flex: "1 1 180px" }}>
-                        Вопрос чат-боту
-                        <select id="sandbox-demo-pharmacy-query" name="sandboxDemoPharmacyQuery" className="cs-input"
-                          value={pharmacyQuestion} onChange={(event) => {
-                            setPharmacyQuestion(event.target.value);
-                            setPharmacyAnswer("");
-                          }}>
-                          {pharmacyQuestions.map(({ label }) => <option key={label}>{label}</option>)}
-                        </select>
-                      </label>
-                      <Button variant="secondary" type="submit">Спросить</Button>
-                    </form>
-                    <div role="status" hidden={!pharmacyAnswer}>{pharmacyAnswer}</div>
-                  </>}
-                </div>
-              </div>
-            </div>
-          ),
-        },
-        { value: "logs", label: "Логи и трафик", content: <ProjectLogs events={events} /> },
-        {
-          value: "patches", label: "Патчи и дефекты", content: (
-            <div style={stack}>
-              <Card>
-                <CardHeader title="Реестр дефектов" />
-                <DataTable rows={findings} rowKey={(row) => row.id} selectedKey={finding?.id}
-                  onSelect={(row) => setFindingId(row.id)} columns={[
-                    { key: "finding", header: "Дефект", render: (row) => (
-                      <Button variant="ghost" size="sm" aria-pressed={row.id === finding?.id}
-                        onClick={() => setFindingId(row.id)}>{row.id} · {row.vuln}</Button>
-                    ) },
-                    { key: "source", header: "Источник", render: (row) => row.source },
-                    { key: "level", header: "Уровень", render: (row) => <Badge tone={row.level === "Крит" ? "crit" : "warn"}>{row.level}</Badge> },
-                    { key: "status", header: "Статус", render: (row) => row.status },
-                  ]} />
-                {findings.length === 0 && <CardBody>Дефектов в этой версии нет.</CardBody>}
-              </Card>
-              {finding && <Card>
-                <CardHeader title={`${finding.id} · ${finding.artifact}`} />
-                <CardBody style={stack}>
-                  <DiffBlock removed={finding.diffDel.replace(/^- /, "")} added={finding.diffAdd.replace(/^\+ /, "")} />
-                  <div>{finding.patchNote}</div>
-                  <section>
-                    <strong>Результат PoC</strong>
-                    <div>{observedResult || (isPatched ? "Результат повторной проверки отражен в статусе дефекта." : finding.status)}</div>
-                  </section>
-                </CardBody>
-              </Card>}
-              {role === "partner" && <div style={actions}>
-                <Button variant="primary" disabled={!hasPatch || isPatched}
-                  onClick={() => applyPatchBuild(project.id)}>Применить патч -&gt; v1.3</Button>
-              </div>}
-            </div>
-          ),
-        },
-        {
-          value: "report", label: "Отчет по проекту", content: (
-            <div style={stack}>
-              <div style={actions}>
-                <Button onClick={() => downloadReport(`${project.id}-${report.version}.json`, JSON.stringify(report, null, 2), "application/json")}>
-                  Скачать JSON
-                </Button>
-                <Button onClick={() => downloadReport(
-                  `${project.id}-${report.version}.md`,
-                  [
-                    `# ${report.project}`,
-                    `- Версия: ${report.version}\n- Прогон: ${report.run ?? "н/д"}\n- SHA-256: ${report.sha256 ?? "н/д"}\n- Допуск: ${report.admission}`,
-                    "## 1. Заключение ИИ-агента",
-                    report.aiSummary,
-                    `- Открытых дефектов: ${report.openFindings ?? "н/д"}\n- Записей в реестре: ${report.findingRecords}`,
-                    "## 2. Комментарий стажера-практиканта",
-                    report.traineeAuthor,
-                    report.traineeComment,
-                    "## 3. Вердикт эксперта-наставника",
-                    report.expertAuthor,
-                    report.expertComment,
-                    report.passport,
-                  ].join("\n\n") + "\n",
-                  "text/markdown;charset=utf-8",
-                )}>Скачать Markdown</Button>
-              </div>
-              <section className="cs-verdict-card" aria-labelledby="sandbox-ai-verdict">
-                <strong id="sandbox-ai-verdict">1. Заключение ИИ-агента</strong>
-                <div>{report.aiSummary}</div>
-                <div style={actions}>
-                  <Badge>Открытых дефектов: {report.openFindings ?? "н/д"}</Badge>
-                  <Badge>Записей в реестре: {report.findingRecords}</Badge>
-                </div>
-              </section>
-              <section className="cs-verdict-card" aria-labelledby="sandbox-trainee-verdict">
-                <strong id="sandbox-trainee-verdict">2. Комментарий стажера-практиканта</strong>
-                <div>{report.traineeAuthor}</div>
-                {role === "l1" ? (
-                  <>
-                    <textarea id="sandbox-trainee-comment" name="sandboxTraineeComment" className="cs-input" rows={3}
-                      aria-labelledby="sandbox-trainee-verdict" value={traineeDraft ?? report.traineeComment}
-                      onChange={(event) => setTraineeDraft(event.target.value)} />
-                    <div style={actions}>
-                      <Button onClick={() => saveTraineeComment(project.id, traineeDraft ?? report.traineeComment)}>
-                        Сохранить комментарий в отчёт
-                      </Button>
-                    </div>
-                  </>
-                ) : <div style={{ whiteSpace: "pre-wrap" }}>{report.traineeComment}</div>}
-              </section>
-              <section className="cs-verdict-card" aria-labelledby="sandbox-expert-verdict">
-                <strong id="sandbox-expert-verdict">3. Вердикт эксперта-наставника</strong>
-                <div>{report.expertAuthor}</div>
-                <div><Badge tone={report.passportIssued ? "ok" : "warn"}>{report.passport}</Badge></div>
-                {role === "l2" ? (
-                  <>
-                    <textarea id="sandbox-expert-comment" name="sandboxExpertComment" className="cs-input" rows={3}
-                      aria-labelledby="sandbox-expert-verdict" value={expertDraft ?? report.expertComment}
-                      onChange={(event) => setExpertDraft(event.target.value)} />
-                    <div style={actions}>
-                      <Button onClick={() => saveExpertComment(project.id, expertDraft ?? report.expertComment)}>
-                        Сохранить вердикт эксперта
-                      </Button>
-                      <Button variant="primary" disabled={report.passportIssued} onClick={() => signPassport(project.id)}>
-                        Подписать заключение
-                      </Button>
-                    </div>
-                  </>
-                ) : <div style={{ whiteSpace: "pre-wrap" }}>{report.expertComment}</div>}
-              </section>
-            </div>
-          ),
-        },
-      ]} />
-    </section>
-  );
-}
+          <label htmlFor="sandbox-version-select" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5 }}>
+            <span style={{ color: "var(--ink-secondary)" }}>Версия:</span>
+            <select
+              id="sandbox-version-select"
+              name="sandboxVersionSelect"
+              className="cs-select mono"
+              style={{ width: "auto", fontSize: 12 }}
+              value={project.activeVer}
+              onChange={(e) => setSandboxVersion(project.id, e.target.value as ProjectItem["activeVer"])}
+            >
+              {project.versions.map((v) => (
+                <option key={v.ver} value={v.ver}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </label>
 
-export function SandboxPage() {
-  const { role, projects, activeProjectId, setActiveProjectId, takeProjectInWork } = useAppStore();
-  const [projectsOpen, setProjectsOpen] = useState(true);
-  const project = projects.find((item) => item.id === activeProjectId) ?? projects[0];
+          <MonoMeta title={`Полный хеш SHA-256: ${versionMeta.sha256}`}>
+            sha256:{versionMeta.sha256.slice(0, 8)}..{versionMeta.sha256.slice(-4)}
+          </MonoMeta>
 
-  return (
-    <div className="cs-split-master" style={projectsOpen ? undefined : { gridTemplateColumns: "minmax(0, 1fr)" }}>
-      <aside style={stack}>
-        <div style={{ ...actions, justifyContent: "space-between" }}>
-          <strong>Проекты · {projects.length}</strong>
-          <Button variant="ghost" size="sm" aria-expanded={projectsOpen} aria-controls="sandbox-projects"
-            aria-label={projectsOpen ? "Скрыть список проектов" : "Показать список проектов"}
-            onClick={() => setProjectsOpen(!projectsOpen)}>
-            <span aria-hidden="true">{projectsOpen ? "▴" : "▾"}</span>
+          <StateLine tone={project.dnsStatus.includes("подтвержд") ? "ok" : "warn"} title={project.dnsStatus}>
+            {project.dnsStatus.includes("подтвержд") ? "DNS OK" : project.dnsStatus}
+          </StateLine>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          {role === "partner" && (
+            <label htmlFor="sandbox-practice-open" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, cursor: "pointer" }}>
+              <input
+                id="sandbox-practice-open"
+                name="sandboxPracticeOpen"
+                type="checkbox"
+                checked={project.openForPractice}
+                onChange={() => toggleOpenForPractice(project.id)}
+              />
+              <span>Допуск на Биржу L1</span>
+            </label>
+          )}
+          {role === "l1" && !project.inWorkByTrainee && (
+            <Button size="sm" variant="secondary" onClick={() => takeProjectInWork(project.id)}>
+              Взять проект в работу
+            </Button>
+          )}
+          <Button size="sm" variant="primary" onClick={() => runAgentAudit(project.id)}>
+            <Icons.Play size={14} aria-hidden />
+            Запустить прогон M3-M5
           </Button>
         </div>
-        <div id="sandbox-projects" hidden={!projectsOpen}>
-          <div style={{ ...stack, gap: 6 }}>
-            {projects.map((item) => {
-              const selected = item.id === project?.id;
-              return (
-                <div key={item.id} style={{
-                  ...stack, gap: 4, padding: 4, borderRadius: "var(--radius-md)",
-                  background: selected ? "var(--bg-active-nav)" : undefined,
-                }}>
-                  <Button variant="ghost" aria-pressed={selected} onClick={() => setActiveProjectId(item.id)}
-                    style={{ width: "100%", whiteSpace: "normal", textAlign: "left", justifyContent: "start" }}>
-                    {item.name}
-                  </Button>
-                  {role === "l1" && <div style={{ ...actions, paddingInline: 8 }}>
-                    {item.inWorkByTrainee ? <Badge tone="ok">В работе</Badge> : (
-                      <Button size="sm" onClick={() => takeProjectInWork(item.id)}>Взять в работу</Button>
-                    )}
-                  </div>}
+      </div>
+
+      {/* MODE WORKSPACE TABS */}
+      <Tabs
+        value={sandboxTab}
+        onValueChange={setSandboxTab}
+        items={[
+          {
+            value: "patches",
+            label: `Дефекты и Zero-to-Fix (${findings.length})`,
+            content: (
+              <div style={{ display: "grid", gap: 12 }}>
+                <div className="cs-split-master">
+                  {/* LEFT: Findings Ledger */}
+                  <Panel>
+                    <PanelHeader
+                      title={`Находки ${versionMeta.runCode}`}
+                      right={
+                        <StateLine tone={isCleanBuild ? "ok" : "crit"}>
+                          {isCleanBuild ? "0 крит." : `${versionMeta.findingsCount} откр.`}
+                        </StateLine>
+                      }
+                    />
+                    <div>
+                      {findings.map((f) => {
+                        const selected = activeFinding?.id === f.id;
+                        return (
+                          <button
+                            key={f.id}
+                            type="button"
+                            className={`cs-queue-item ${selected ? "selected" : ""} ${f.level === "Крит" ? "crit" : ""}`}
+                            onClick={() => setSelectedFindingId(f.id)}
+                          >
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                              <span className="mono" style={{ fontSize: 11, color: "var(--ink-secondary)" }}>
+                                [{f.moduleTag}] {f.id}
+                              </span>
+                              <SeverityRule level={f.level} />
+                            </div>
+                            <div style={{ fontWeight: 600, fontSize: 12.5 }}>{f.vuln}</div>
+                            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "var(--ink-muted)" }}>
+                              <span className="mono">{f.fileLocation}</span>
+                              <span>{f.status}</span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </Panel>
+
+                  {/* RIGHT: GitLab MR Diff & Re-Test Inspector */}
+                  {activeFinding ? (
+                    <Panel>
+                      <PanelHeader
+                        title={
+                          <span>
+                            {activeFinding.id} · {activeFinding.artifact}{" "}
+                            <MonoMeta>({activeFinding.fileLocation})</MonoMeta>
+                          </span>
+                        }
+                        right={<SeverityRule level={activeFinding.level} />}
+                      />
+                      <PanelBody style={{ display: "grid", gap: 14 }}>
+                        <div>
+                          <div style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 4 }}>{activeFinding.vuln}</div>
+                          <div style={{ fontSize: 12.5, color: "var(--ink-secondary)" }}>
+                            Источник: {activeFinding.source} · {activeFinding.patchNote}
+                          </div>
+                        </div>
+
+                        <div>
+                          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>
+                            Патч Zero-to-Fix (diff по SHA-256 {versionMeta.sha256})
+                          </div>
+                          <DiffBlock removed={activeFinding.diffDel} added={activeFinding.diffAdd} />
+                        </div>
+
+                        <div>
+                          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)", marginBottom: 6 }}>
+                            Воспроизведение PoC и результат ре-теста
+                          </div>
+                          <CodeBlock>{activeFinding.pocCmd}</CodeBlock>
+                        </div>
+
+                        <StatusStrip
+                          left={
+                            <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
+                              <StateLine tone={isCleanBuild ? "ok" : "warn"}>
+                                {isCleanBuild
+                                  ? `Повторная проверка пройдена на ${project.activeVer}`
+                                  : `Сборка ${project.activeVer} содержит неподтвержденные уязвимости`}
+                              </StateLine>
+                              <StateLine tone={project.traineeVerified ? "ok" : "neutral"}>
+                                {project.traineeVerified ? "Ручной PoC L1 подтвержден" : "Ожидает ревью L1"}
+                              </StateLine>
+                            </div>
+                          }
+                          right={
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                              {role === "partner" && cleanVerMeta && !isCleanBuild && (
+                                <Button size="sm" variant="primary" onClick={() => applyPatchBuild(project.id)}>
+                                  Применить патч -&gt; {cleanVerMeta.ver}
+                                </Button>
+                              )}
+                              {role === "l2" && (
+                                <Button
+                                  size="sm"
+                                  variant="primary"
+                                  disabled={!isCleanBuild || !project.traineeVerified || project.passportIssued}
+                                  onClick={() => signPassport(project.id)}
+                                >
+                                  <Icons.CertificateCheck size={14} aria-hidden />
+                                  {project.passportIssued ? "КиберПаспорт КП-031 выдан" : "Подписать КиберПаспорт КП-031"}
+                                </Button>
+                              )}
+                            </div>
+                          }
+                        />
+                      </PanelBody>
+                    </Panel>
+                  ) : (
+                    <Panel><PanelBody>Выберите дефект для просмотра diff.</PanelBody></Panel>
+                  )}
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      </aside>
-      {project ? <ProjectWorkbench key={project.id} project={project} /> : <p>Проектов нет.</p>}
+              </div>
+            ),
+          },
+          {
+            value: "app",
+            label: `Стенд и перехват (${projectEvents.length})`,
+            content: (
+              <div style={{ display: "grid", gap: 12 }}>
+                <Panel>
+                  <PanelHeader
+                    title={
+                      <span>
+                        Целевой стенд · <code className="mono">{project.targetUrl}</code> ({project.connectorMode})
+                      </span>
+                    }
+                    right={
+                      canManageTarget && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setTargetUrlDraft(project.targetUrl);
+                            setConnectorDraft(project.connectorMode);
+                            setEditingTarget(!editingTarget);
+                          }}
+                        >
+                          {editingTarget ? "Закрыть настройки" : "Настроить цель"}
+                        </Button>
+                      )
+                    }
+                  />
+                  <PanelBody style={{ display: "grid", gap: 12 }}>
+                    {editingTarget && (
+                      <form
+                        style={{
+                          display: "flex",
+                          gap: 10,
+                          flexWrap: "wrap",
+                          alignItems: "flex-end",
+                          paddingBottom: 12,
+                          borderBottom: "1px solid var(--border-subtle)",
+                        }}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!isValidUrl) return;
+                          connectProjectTarget(project.id, targetUrlDraft, connectorDraft);
+                          setEditingTarget(false);
+                        }}
+                      >
+                        <label htmlFor="sb-target-url" className="cs-field-label" style={{ flex: "1 1 260px" }}>
+                          URL стенда / контейнера
+                          <input
+                            id="sb-target-url"
+                            className="cs-input mono"
+                            type="url"
+                            required
+                            value={targetUrlDraft}
+                            onChange={(e) => setTargetUrlDraft(e.target.value)}
+                          />
+                        </label>
+                        <label htmlFor="sb-connector-select" className="cs-field-label" style={{ width: 210 }}>
+                          Режим подключения
+                          <select
+                            id="sb-connector-select"
+                            className="cs-select"
+                            value={connectorDraft}
+                            onChange={(e) => setConnectorDraft(e.target.value as ProjectItem["connectorMode"])}
+                          >
+                            {CONNECTOR_MODES.map((m) => (
+                              <option key={m} value={m}>
+                                {m}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <Button type="submit" variant="primary" disabled={!isValidUrl}>
+                          Применить
+                        </Button>
+                      </form>
+                    )}
+
+                    {/* Live target emulator triggering real proxy telemetry */}
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 12,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: 13 }}>
+                          {project.id.startsWith("K-") ? "Интерактивный стенд RAG-бота" : "Интерактивный стенд /api/group/:id"}
+                        </div>
+                        <div style={{ fontSize: 12, color: "var(--ink-secondary)" }}>
+                          Каждый тестовый запрос пишется в журнал трафика с проверкой реакции текущей версии ({project.activeVer}).
+                        </div>
+                      </div>
+
+                      {!project.id.startsWith("K-") ? (
+                        <div style={{ display: "flex", gap: 8 }}>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              if (!showDemoSchedule) triggerManualTargetProbe(project.id, "GET", DEMO_SCHEDULE_PATH);
+                              setShowDemoSchedule(!showDemoSchedule);
+                            }}
+                          >
+                            {showDemoSchedule ? "Скрыть расписание" : "Выполнить GET /api/group/14 (IDOR-проба)"}
+                          </Button>
+                        </div>
+                      ) : (
+                        <form
+                          style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const item = PHARMACY_QUESTIONS.find((x) => x.label === pharmacyQuestion);
+                            if (!item) return;
+                            triggerManualTargetProbe(project.id, "POST", DEMO_PHARMACY_PATH, item.label);
+                            setPharmacyAnswer(item.answer);
+                          }}
+                        >
+                          <select
+                            aria-label="Тестовый промпт к боту"
+                            className="cs-select"
+                            style={{ width: "auto" }}
+                            value={pharmacyQuestion}
+                            onChange={(e) => {
+                              setPharmacyQuestion(e.target.value);
+                              setPharmacyAnswer("");
+                            }}
+                          >
+                            {PHARMACY_QUESTIONS.map((q) => (
+                              <option key={q.label} value={q.label}>
+                                {q.label}
+                              </option>
+                            ))}
+                          </select>
+                          <Button type="submit" size="sm" variant="secondary">
+                            Отправить пробу
+                          </Button>
+                        </form>
+                      )}
+                    </div>
+
+                    {showDemoSchedule && !project.id.startsWith("K-") && (
+                      <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 10 }}>
+                        <DataTable
+                          rows={[
+                            { time: "09:00", subject: "Математика (группа 14)", room: "204" },
+                            { time: "10:45", subject: "Криптография (группа 14)", room: "312" },
+                          ]}
+                          rowKey={(r) => r.time}
+                          columns={[
+                            { key: "t", header: "Пара", render: (r) => <span className="mono">{r.time}</span> },
+                            { key: "s", header: "Занятие", render: (r) => r.subject },
+                            { key: "r", header: "Ауд.", render: (r) => r.room },
+                          ]}
+                        />
+                      </div>
+                    )}
+
+                    {pharmacyAnswer && (
+                      <div className="cs-code">Ответ стенда ({project.activeVer}): {pharmacyAnswer}</div>
+                    )}
+                  </PanelBody>
+                </Panel>
+
+                <ProxyTrafficInspector events={projectEvents} />
+              </div>
+            ),
+          },
+          {
+            value: "report",
+            label: "Досье и КиберПаспорт",
+            content: (
+              <div style={{ display: "grid", gap: 12 }}>
+                <StatusStrip
+                  left={
+                    <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
+                      <StateLine tone={project.passportIssued ? "ok" : "warn"}>
+                        {project.passportIssued
+                          ? `КиберПаспорт КП-031 выдан на ${project.activeVer}`
+                          : "КиберПаспорт не выдан (требуется чистая сборка и подпись L2)"}
+                      </StateLine>
+                      <MonoMeta>sha256:{versionMeta.sha256}</MonoMeta>
+                    </div>
+                  }
+                  right={
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          downloadArtifact(
+                            `${project.id}-${project.activeVer}.json`,
+                            JSON.stringify(reportPayload, null, 2),
+                            "application/json"
+                          )
+                        }
+                      >
+                        <Icons.Download size={14} aria-hidden />
+                        JSON
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          downloadArtifact(
+                            `${project.id}-${project.activeVer}.md`,
+                            `# ${project.name}\n- Версия: ${project.activeVer} (${versionMeta.runCode})\n- SHA-256: ${versionMeta.sha256}\n- Заключение ИИ M3-M5: ${project.aiSummary}\n- Стажер L1: ${project.traineeComment}\n- Наставник L2: ${project.expertComment}\n`,
+                            "text/markdown;charset=utf-8"
+                          )
+                        }
+                      >
+                        <Icons.DocumentExport size={14} aria-hidden />
+                        Markdown
+                      </Button>
+                    </div>
+                  }
+                />
+
+                <div className="cs-grid-2">
+                  <Panel>
+                    <PanelHeader
+                      title="1. Прогон конвейера ИИ (M3-M5)"
+                      right={<MonoMeta>Находок в {project.activeVer}: {findings.length}</MonoMeta>}
+                    />
+                    <PanelBody style={{ display: "grid", gap: 10 }}>
+                      <p style={{ margin: 0, lineHeight: 1.5 }}>{project.aiSummary}</p>
+                      <div style={{ fontSize: 12, color: "var(--ink-secondary)" }}>
+                        Стек: {project.stack} · Идентификатор запуска: <code className="mono">{versionMeta.runCode}</code>
+                      </div>
+                    </PanelBody>
+                  </Panel>
+
+                  <Panel>
+                    <PanelHeader
+                      title="2. Ручная верификация стажера L1"
+                      right={
+                        <StateLine tone={project.traineeVerified ? "ok" : "warn"}>
+                          {project.traineeVerified ? "Проверено L1" : "В процессе"}
+                        </StateLine>
+                      }
+                    />
+                    <PanelBody style={{ display: "grid", gap: 10 }}>
+                      <div style={{ fontSize: 12, color: "var(--ink-secondary)" }}>{project.traineeAuthor}</div>
+                      {role === "l1" ? (
+                        <>
+                          <textarea
+                            aria-label="Отчет стажера L1"
+                            className="cs-textarea"
+                            rows={3}
+                            value={traineeDraft ?? project.traineeComment}
+                            onChange={(e) => setTraineeDraft(e.target.value)}
+                          />
+                          <div>
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              onClick={() => saveTraineeComment(project.id, traineeDraft ?? project.traineeComment)}
+                            >
+                              Сохранить отчет L1
+                            </Button>
+                          </div>
+                        </>
+                      ) : (
+                        <p style={{ margin: 0, lineHeight: 1.5 }}>{project.traineeComment}</p>
+                      )}
+                    </PanelBody>
+                  </Panel>
+                </div>
+
+                <Panel>
+                  <PanelHeader
+                    title="3. Вердикт Наставника L2 и выпуск КиберПаспорта"
+                    right={<MonoMeta>{project.expertAuthor}</MonoMeta>}
+                  />
+                  <PanelBody style={{ display: "grid", gap: 10 }}>
+                    {role === "l2" ? (
+                      <>
+                        <textarea
+                          aria-label="Заключение эксперта L2"
+                          className="cs-textarea"
+                          rows={2}
+                          value={expertDraft ?? project.expertComment}
+                          onChange={(e) => setExpertDraft(e.target.value)}
+                        />
+                        <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => saveExpertComment(project.id, expertDraft ?? project.expertComment)}
+                          >
+                            Обновить комментарий L2
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            disabled={!isCleanBuild || !project.traineeVerified || project.passportIssued}
+                            onClick={() => signPassport(project.id)}
+                          >
+                            <Icons.CertificateCheck size={14} aria-hidden />
+                            {project.passportIssued ? "КиберПаспорт КП-031 подписан" : "Подписать КиберПаспорт КП-031"}
+                          </Button>
+                        </div>
+                      </>
+                    ) : (
+                      <p style={{ margin: 0, lineHeight: 1.5 }}>{project.expertComment}</p>
+                    )}
+                  </PanelBody>
+                </Panel>
+              </div>
+            ),
+          },
+        ]}
+      />
     </div>
   );
-}
+};

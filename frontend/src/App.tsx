@@ -1,34 +1,33 @@
 import React from "react";
 import { AppProvider, RBAC_ROLES, useAppStore } from "./store/appStore";
-import { WorkbenchShell } from "./templates/WorkbenchShell";
-import { SandboxPage } from "./pages/SandboxPage";
+import { CommandShell } from "./templates/CommandShell";
 import { AiSocPage } from "./pages/AiSocPage";
+import { SandboxPage } from "./pages/SandboxPage";
+import { ExchangePage } from "./pages/ExchangePage";
+import { TeamOpsPage } from "./pages/TeamOpsPage";
 import { AssessmentsPage } from "./pages/AssessmentsPage";
+import { JuniorLabPage } from "./pages/JuniorLabPage";
 import { PortfolioPage } from "./pages/PortfolioPage";
 import { MspCabinetPage } from "./pages/MspCabinetPage";
 import { ReportsPage } from "./pages/ReportsPage";
-
-const CRUMBS: Record<string, string> = {
-  soc: "Мониторинг и защита организаций",
-  sandbox: "Проекты и Полигон · Аудит безопасности",
-  team: "Команда практики · Стажеры и отзывы",
-  portfolio: "Мой профиль · Опыт и кейсы практики",
-  msp: "Команды и заказы компании",
-  reports: "Системы под защитой и аудит ИИ",
-};
 
 const PortalView: React.FC = () => {
   const { role, route } = useAppStore();
   const allowed = RBAC_ROLES[role].nav.map((n) => n.route);
   const safeRoute = allowed.includes(route) ? route : allowed[0];
-  const isWide = safeRoute === "sandbox" || safeRoute === "soc";
 
   const renderPage = () => {
     switch (safeRoute) {
       case "sandbox":
         return <SandboxPage />;
+      case "exchange":
+        return <ExchangePage />;
       case "team":
+        return <TeamOpsPage />;
+      case "assessments":
         return <AssessmentsPage />;
+      case "junior":
+        return <JuniorLabPage />;
       case "portfolio":
         return <PortfolioPage />;
       case "msp":
@@ -41,9 +40,9 @@ const PortalView: React.FC = () => {
   };
 
   return (
-    <WorkbenchShell crumbs={CRUMBS[safeRoute]} wide={isWide}>
+    <CommandShell narrow={safeRoute === "junior" || safeRoute === "portfolio"}>
       {renderPage()}
-    </WorkbenchShell>
+    </CommandShell>
   );
 };
 

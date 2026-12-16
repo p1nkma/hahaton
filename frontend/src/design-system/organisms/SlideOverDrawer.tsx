@@ -1,6 +1,6 @@
 import React from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import { Icons } from "../icons";
 
 export const SlideOverDrawer: React.FC<{
   open: boolean;
@@ -19,21 +19,15 @@ export const SlideOverDrawer: React.FC<{
             <button
               type="button"
               aria-label="Закрыть панель"
-              style={{
-                background: "transparent",
-                border: "none",
-                color: "inherit",
-                cursor: "pointer",
-                display: "inline-flex",
-                padding: 4,
-              }}
+              className="cs-btn cs-btn-ghost cs-btn-sm"
+              style={{ width: 28, padding: 0 }}
             >
-              <X size={16} />
+              <Icons.Close size={16} />
             </button>
           </Dialog.Close>
         </div>
         <div className="cs-dialog-body">
-          <Dialog.Description style={{ margin: 0, fontSize: 12, color: "var(--ink-secondary)" }}>
+          <Dialog.Description style={{ margin: 0, fontSize: 12.5, color: "var(--ink-secondary)" }}>
             {description}
           </Dialog.Description>
           {children}

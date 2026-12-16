@@ -1,12 +1,16 @@
 import React from "react";
 import {
-  Badge,
   Button,
-  Card,
-  CardBody,
-  CardHeader,
+  DataTable,
+  LedgerBar,
+  MonoMeta,
   OperationalStrip,
   PageHeader,
+  Panel,
+  PanelBody,
+  PanelHeader,
+  StateLine,
+  StatusStrip,
 } from "../design-system";
 import { useAppStore } from "../store/appStore";
 
@@ -14,19 +18,19 @@ export const PortfolioPage: React.FC = () => {
   const {
     role,
     projects,
-    incidents,
+    practiceRecords,
     team,
     consentGranted,
     toggleConsent,
     setActiveProjectId,
-    setRoute,
     setSandboxTab,
+    setRoute,
   } = useAppStore();
 
   if (role !== "l1") {
     return (
       <OperationalStrip tag="RBAC 403" tone="crit">
-        Раздел «Мой профиль и практика» доступен только стажеру-практиканту.
+        Портфолио практиканта и управление согласием 152-ФЗ доступны только Стажеру L1.
       </OperationalStrip>
     );
   }
@@ -34,166 +38,142 @@ export const PortfolioPage: React.FC = () => {
   const workedProjects = projects.filter((p) => p.inWorkByTrainee);
   const myTeamCard = team.find((m) => m.id === "T-01");
 
-  const openProjectReport = (projectId: string) => {
+  const openReport = (projectId: string) => {
     setActiveProjectId(projectId);
     setSandboxTab("report");
     setRoute("sandbox");
   };
 
   return (
-    <>
+    <div style={{ display: "grid", gap: 12 }}>
       <PageHeader
-        title="Антон Петров (ОмГТУ · ИБ-31)"
+        title="Петров Антон Сергеевич · Портфолио практики (С-027)"
         meta={
           <>
-            <Badge tone="mono">Мой профиль и практика</Badge>
-            {myTeamCard && <Badge tone="ok">{myTeamCard.readiness}</Badge>}
-            <Badge tone={consentGranted ? "ok" : "warn"}>
-              {consentGranted ? "Профиль открыт партнерам МСП" : "Профиль скрыт (152-ФЗ)"}
-            </Badge>
+            <MonoMeta>ОмГТУ · ИБ-31</MonoMeta>
+            {myTeamCard && <StateLine tone="ok">{myTeamCard.readiness}</StateLine>}
+            <StateLine tone={consentGranted ? "ok" : "warn"}>
+              {consentGranted ? "Витрина МСП открыта (152-ФЗ)" : "Профиль скрыт от МСП (152-ФЗ)"}
+            </StateLine>
           </>
+        }
+        actions={
+          <Button variant={consentGranted ? "secondary" : "primary"} onClick={toggleConsent}>
+            {consentGranted ? "Отозвать согласие 152-ФЗ" : "Включить видимость для МСП (152-ФЗ)"}
+          </Button>
         }
       />
 
-      <Card>
-        <CardHeader
-          title="Проекты и разборы в моей практике"
-          right={<Badge tone="mono">В работе: {workedProjects.length}</Badge>}
-        />
-        <CardBody style={{ display: "grid", gap: 12 }}>
-          {workedProjects.length === 0 ? (
-            <div style={{ fontSize: 13, color: "var(--ink-secondary)" }}>
-              Пока нет проектов в работе - выберите открытый стенд в разделе «Проекты и Полигон».
-            </div>
-          ) : (
-            workedProjects.map((project) => {
-              const findingsCount =
-                project.activeVer === "v1.3"
-                  ? project.findingsV13.length
-                  : project.findingsV12.length;
-              return (
-                <div
-                  key={project.id}
-                  style={{
-                    border: "1px solid var(--border-subtle)",
-                    borderRadius: "var(--radius-md)",
-                    padding: 12,
-                    display: "grid",
-                    gap: 8,
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: 8,
-                      flexWrap: "wrap",
-                    }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                      <strong>{project.name}</strong>
-                      <Badge tone="mono">{project.id}</Badge>
-                      <Badge>{project.stack}</Badge>
-                      <Badge tone="ok">Находок: {findingsCount}</Badge>
-                      {project.passportIssued && <Badge tone="ok">КиберПаспорт выдан</Badge>}
-                    </div>
-                    <Button
-                      variant="primary"
-                      style={{ minHeight: 44 }}
-                      onClick={() => openProjectReport(project.id)}
-                    >
-                      Открыть отчёт в Полигоне
-                    </Button>
-                  </div>
+      <LedgerBar
+        items={[
+          { label: "Зачтенных кейсов ({xor})", value: String(practiceRecords.length), sub: "incident XOR run" },
+          { label: "Закрытых тикетов SOC", value: String(myTeamCard?.closedSoc ?? 4), sub: "смена N2" },
+          { label: "Подтвержденных уязвимостей", value: String(myTeamCard?.verifiedBugs ?? 3), sub: "сборки SHA-256" },
+        ]}
+      />
 
-                  <div style={{ fontSize: 12.5, color: "var(--ink-secondary)" }}>
-                    <strong>Отзыв эксперта ({project.expertAuthor}):</strong>{" "}
-                    {project.expertComment}
+      {/* Strict {xor} verified practice ledger */}
+      <Panel>
+        <PanelHeader
+          title="Подтвержденные артефакты практики (ограничение {xor})"
+          right={<MonoMeta>Только 1 источник на запись: incident_id XOR run_id</MonoMeta>}
+        />
+        <DataTable
+          rows={practiceRecords}
+          rowKey={(r) => r.id}
+          columns={[
+            {
+              key: "source",
+              header: "Источник ({xor})",
+              render: (r) =>
+                r.sourceType === "run" ? (
+                  <div style={{ display: "grid", gap: 2 }}>
+                    <StateLine tone="ok">Прогон Полигона</StateLine>
+                    <MonoMeta>
+                      {r.runCode} · {r.sha256}
+                    </MonoMeta>
                   </div>
+                ) : (
+                  <div style={{ display: "grid", gap: 2 }}>
+                    <StateLine tone="neutral">Инцидент SOC</StateLine>
+                    <MonoMeta>{r.incidentId}</MonoMeta>
+                  </div>
+                ),
+            },
+            {
+              key: "title",
+              header: "Работа и контур",
+              render: (r) => (
+                <div style={{ display: "grid", gap: 2 }}>
+                  <strong>{r.title}</strong>
+                  <span style={{ fontSize: 12, color: "var(--ink-secondary)" }}>{r.orgOrClient}</span>
                 </div>
-              );
-            })
-          )}
-        </CardBody>
-      </Card>
+              ),
+            },
+            { key: "summary", header: "Зафиксированный вклад", render: (r) => r.summary },
+            {
+              key: "grade",
+              header: "Оценка",
+              render: (r) => <strong className="mono">{r.grade} / 6</strong>,
+            },
+            { key: "date", header: "Дата (OMST)", render: (r) => <MonoMeta>{r.verifiedAt}</MonoMeta> },
+          ]}
+        />
+      </Panel>
 
       <div className="cs-grid-2">
-        <Card>
-          <CardHeader
-            title="Инциденты SOC"
-            right={<Badge tone="mono">Кейсов: {incidents.length}</Badge>}
-          />
-          <CardBody style={{ display: "grid", gap: 10 }}>
-            {incidents.map((inc) => (
-              <div
-                key={inc.id}
-                style={{
-                  border: "1px solid var(--border-subtle)",
-                  borderRadius: "var(--radius-md)",
-                  padding: 10,
-                  display: "grid",
-                  gap: 6,
-                }}
-              >
+        <Panel>
+          <PanelHeader title={`Текущие проекты в Полигоне (${workedProjects.length})`} />
+          <PanelBody style={{ display: "grid", gap: 10 }}>
+            {workedProjects.length === 0 ? (
+              <div style={{ color: "var(--ink-secondary)" }}>Нет сборок в работе — откройте Биржу для бронирования.</div>
+            ) : (
+              workedProjects.map((p) => (
                 <div
+                  key={p.id}
                   style={{
+                    paddingBottom: 10,
+                    borderBottom: "1px solid var(--border-subtle)",
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
-                    gap: 8,
+                    gap: 10,
                     flexWrap: "wrap",
                   }}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                    <Badge tone="mono">{inc.id}</Badge>
-                    <strong>{inc.title}</strong>
+                  <div>
+                    <div style={{ fontWeight: 600 }}>{p.name}</div>
+                    <MonoMeta>
+                      {p.id} · {p.activeVer} · {p.passportIssued ? "КиберПаспорт выдан" : "Ожидает паспорта"}
+                    </MonoMeta>
                   </div>
-                  <Badge tone={inc.closed ? "ok" : "warn"}>
-                    {inc.closed ? "Закрыт" : "В работе"}
-                  </Badge>
+                  <Button size="sm" variant="secondary" onClick={() => openReport(p.id)}>
+                    Открыть досье
+                  </Button>
                 </div>
-                <div style={{ fontSize: 12, color: "var(--ink-secondary)" }}>
-                  {inc.orgName} · {inc.shortDesc}
-                </div>
-                <div style={{ fontSize: 12.5 }}>{inc.hypothesis}</div>
-              </div>
-            ))}
-          </CardBody>
-        </Card>
+              ))
+            )}
+          </PanelBody>
+        </Panel>
 
-        <Card>
-          <CardHeader
-            title="Видимость резюме для компаний (152-ФЗ)"
-            right={
-              <Badge tone={consentGranted ? "ok" : "warn"}>
-                {consentGranted ? "Открыт партнерам МСП" : "Скрыт от партнеров МСП"}
-              </Badge>
-            }
-          />
-          <CardBody style={{ display: "grid", gap: 12 }}>
-            <div style={{ fontSize: 13, lineHeight: 1.5 }}>
-              {consentGranted
-                ? "Ваш профиль практиканта сейчас открыт для партнеров МСП: компании видят ваши практические кейсы, стек и могут пригласить вас в закрытый проект."
-                : "Ваш профиль сейчас скрыт от партнеров МСП по 152-ФЗ: компании не видят ваше имя и кейсы в списке кандидатов."}
+        <Panel>
+          <PanelHeader title="Управление публикацией данных по 152-ФЗ" />
+          <PanelBody style={{ display: "grid", gap: 10 }}>
+            <StatusStrip
+              left={
+                <StateLine tone={consentGranted ? "ok" : "warn"}>
+                  {consentGranted
+                    ? "Профиль включен в витрину работодателей МСП"
+                    : "Согласие отозвано: карточка удалена из витрины МСП"}
+                </StateLine>
+              }
+            />
+            <div style={{ fontSize: 12.5, color: "var(--ink-secondary)", lineHeight: 1.5 }}>
+              При отзыве согласия компании-партнеры мгновенно теряют доступ к вашему имени, учебной группе и перечню подтвержденных кейсов. При этом учебная статистика и зачетная ведомость внутри вуза сохраняются.
             </div>
-            <div style={{ fontSize: 12, color: "var(--ink-secondary)" }}>
-              Переключение работает мгновенно и затрагивает только витрину кандидатов для компаний.
-            </div>
-            <div>
-              <Button
-                variant={consentGranted ? "secondary" : "primary"}
-                style={{ minHeight: 44 }}
-                onClick={toggleConsent}
-              >
-                {consentGranted
-                  ? "Скрыть профиль от партнеров МСП"
-                  : "Открыть профиль для партнеров МСП"}
-              </Button>
-            </div>
-          </CardBody>
-        </Card>
+          </PanelBody>
+        </Panel>
       </div>
-    </>
+    </div>
   );
 };

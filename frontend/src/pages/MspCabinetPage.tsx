@@ -1,58 +1,51 @@
 import React, { useState } from "react";
 import {
-  Badge,
   Button,
-  Card,
-  CardBody,
-  CardHeader,
+  DataTable,
+  LedgerBar,
   ModalDialog,
+  MonoMeta,
   OperationalStrip,
   PageHeader,
+  Panel,
+  PanelHeader,
+  StateLine,
   Tabs,
 } from "../design-system";
 import { useAppStore } from "../store/appStore";
 
-interface PracticeCandidate {
+interface TalentProfile {
   id: string;
-  slug: string;
   name: string;
   group: string;
+  focus: string;
   summary: string;
-  caseTags: string[];
 }
 
-const ANTON_CANDIDATE: PracticeCandidate = {
-  id: "cand-anton",
-  slug: "anton",
-  name: "Антон Петров",
+const ANTON_PROFILE: TalentProfile = {
+  id: "С-027",
+  name: "Петров Антон Сергеевич",
   group: "ОмГТУ · ИБ-31",
-  summary:
-    "Проверил эндпоинт /api/group/:id на IDOR, оформил PoC-отчет для заказчика и участвовал в разборе инцидентов SOC.",
-  caseTags: ["IDOR /api/group/:id", "Аудит JWT и TLS 1.3", "Разбор кейсов SOC"],
+  focus: "IDOR /api/group/:id · JWT RS256 · TLS 1.3",
+  summary: "Подтвердил критическую утечку данных в расписании колледжа и подготовил воспроизводимый PoC.",
 };
 
-const OTHER_CANDIDATES: PracticeCandidate[] = [
+const OTHER_TALENTS: TalentProfile[] = [
   {
-    id: "cand-alina",
-    slug: "alina",
-    name: "Алина Соколова",
+    id: "С-019",
+    name: "Иванова Мария Викторовна",
     group: "ОмГУ · КБ-42",
-    summary:
-      "Специализируется на разборе инцидентов входного прокси, настройке правил фильтрации и проверке 2FA в организациях.",
-    caseTags: ["Аудит прокси и 2FA", "Фильтрация алертов SOC", "Проверка сетевых правил"],
+    focus: "Анализ трафика SOC · WAF / ACL · 2FA",
+    summary: "Опыт локализации атак перебора и отделения сбоев доступности от инцидентов ИБ.",
   },
   {
-    id: "cand-boris",
-    slug: "boris",
-    name: "Борис Кузнецов",
+    id: "С-024",
+    name: "Кузнецов Борис Андреевич",
     group: "ОмГТУ · АСОИУ",
-    summary:
-      "Проводит ручную проверку прав доступа в REST API, тестирует контейнеры Docker и готовит рекомендации по патчам.",
-    caseTags: ["Пентест REST API", "Изоляция Docker / ACL", "Верификация патчей"],
+    focus: "Пентест REST API · Изоляция Docker",
+    summary: "Ручная проверка ограничений прав доступа и регрессионный аудит микросервисов.",
   },
 ];
-
-let persistedInvitedMap: Record<string, string> = {};
 
 export const MspCabinetPage: React.FC = () => {
   const {
@@ -60,6 +53,7 @@ export const MspCabinetPage: React.FC = () => {
     consentGranted,
     ndaOrders,
     createNdaOrder,
+    projects,
     setActiveProjectId,
     setSandboxTab,
     setRoute,
@@ -67,78 +61,59 @@ export const MspCabinetPage: React.FC = () => {
   } = useAppStore();
 
   const [tab, setTab] = useState("orders");
-  const [ndaModalOpen, setNdaModalOpen] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
   const [orderTitle, setOrderTitle] = useState("");
   const [orderUrl, setOrderUrl] = useState("");
-  const [invitedMap, setInvitedMap] = useState<Record<string, string>>(() => ({
-    ...persistedInvitedMap,
-  }));
-  const [selectedOrderByCandidate, setSelectedOrderByCandidate] = useState<Record<string, string>>(
-    {}
-  );
+  const [invitedMap, setInvitedMap] = useState<Record<string, string>>({});
+  const [orderChoice, setOrderChoice] = useState<Record<string, string>>({});
 
   if (role !== "partner") {
     return (
       <OperationalStrip tag="RBAC 403" tone="crit">
-        Раздел «Команды и заказы» доступен только роли Заказчик / Компания.
+        Кабинет МСП и заказы под NDA доступны только роли Партнер / Заказчик.
       </OperationalStrip>
     );
   }
 
-  const candidates: PracticeCandidate[] = [
-    ...(consentGranted ? [ANTON_CANDIDATE] : []),
-    ...OTHER_CANDIDATES,
-  ];
+  const talents = [...(consentGranted ? [ANTON_PROFILE] : []), ...OTHER_TALENTS];
 
-  const handleCreateOrder = (e: React.FormEvent) => {
+  const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!orderTitle.trim()) return;
     createNdaOrder(orderTitle, orderUrl);
     setOrderTitle("");
     setOrderUrl("");
-    setNdaModalOpen(false);
+    setModalOpen(false);
     setTab("orders");
   };
 
-  const handleOpenReport = (projectId: string) => {
-    setActiveProjectId(projectId);
-    setSandboxTab("report");
-    setRoute("sandbox");
-  };
-
-  const handleInvite = (candidate: PracticeCandidate) => {
-    const orderId = selectedOrderByCandidate[candidate.id] || ndaOrders[0]?.id;
-    if (!orderId) return;
-    const order = ndaOrders.find((o) => o.id === orderId);
-    setInvitedMap((prev) => {
-      const next = { ...prev, [candidate.id]: orderId };
-      persistedInvitedMap = next;
-      return next;
-    });
-    notify(
-      `Приглашение отправлено: ${candidate.name} в заказ ${order ? order.title : orderId}`
-    );
-  };
-
   return (
-    <>
+    <div style={{ display: "grid", gap: 12 }}>
       <PageHeader
-        title="Команды и заказы компании"
+        title="Кабинет заказчика МСП · Заказы NDA и витрина стажеров"
         meta={
           <>
-            <Badge tone="ok">Закрытый контур NDA</Badge>
-            <Badge tone="mono">Заказов: {ndaOrders.length}</Badge>
+            <MonoMeta>Контур: Внешний партнер (Р-04)</MonoMeta>
+            <MonoMeta>Телеметрия и ПДн школ недоступны</MonoMeta>
           </>
         }
         actions={
-          <Button
-            variant="primary"
-            style={{ minHeight: 44 }}
-            onClick={() => setNdaModalOpen(true)}
-          >
-            Создать заказ на проверку (NDA)
+          <Button variant="primary" onClick={() => setModalOpen(true)}>
+            Создать закрытый заказ (NDA)
           </Button>
         }
+      />
+
+      <LedgerBar
+        items={[
+          { label: "Активные заказы NDA", value: String(ndaOrders.length), sub: "в контуре Полигона" },
+          {
+            label: "Открыто профилей (152-ФЗ)",
+            value: String(talents.length),
+            sub: consentGranted ? "включая С-027" : "С-027 скрыт по 152-ФЗ",
+          },
+          { label: "Доступ к телеметрии ОУ", value: "Запрещен", sub: "строгая изоляция" },
+        ]}
       />
 
       <Tabs
@@ -147,149 +122,119 @@ export const MspCabinetPage: React.FC = () => {
         items={[
           {
             value: "orders",
-            label: `Закрытые заказы (NDA) (${ndaOrders.length})`,
+            label: `Закрытые заказы NDA (${ndaOrders.length})`,
             content: (
-              <Card>
-                <CardHeader
-                  title="Закрытые заказы (NDA)"
-                  right={<Badge tone="mono">Всего: {ndaOrders.length}</Badge>}
+              <Panel>
+                <PanelHeader title="Реестр проверок собственных сервисов компании" />
+                <DataTable
+                  rows={ndaOrders}
+                  rowKey={(o) => o.id}
+                  columns={[
+                    { key: "id", header: "Заказ", render: (o) => <MonoMeta>{o.id}</MonoMeta> },
+                    { key: "title", header: "Наименование сервиса", render: (o) => <strong>{o.title}</strong> },
+                    {
+                      key: "proj",
+                      header: "Сборка",
+                      render: (o) => {
+                        const proj = projects.find((p) => p.id === o.projectId);
+                        return <MonoMeta>{proj ? `${proj.id} · ${proj.activeVer}` : o.projectId}</MonoMeta>;
+                      },
+                    },
+                    { key: "st", header: "Состояние", render: (o) => <StateLine tone="ok">{o.status}</StateLine> },
+                    {
+                      key: "act",
+                      header: "Отчет",
+                      render: (o) => (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setActiveProjectId(o.projectId);
+                            setSandboxTab("report");
+                            setRoute("sandbox");
+                          }}
+                        >
+                          Открыть досье в Полигоне
+                        </Button>
+                      ),
+                    },
+                  ]}
                 />
-                <CardBody style={{ display: "grid", gap: 10 }}>
-                  {ndaOrders.map((order) => (
-                    <div
-                      key={order.id}
-                      style={{
-                        border: "1px solid var(--border-subtle)",
-                        borderRadius: "var(--radius-md)",
-                        padding: 12,
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: 12,
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      <div style={{ display: "grid", gap: 4 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                          <Badge tone="mono">{order.id}</Badge>
-                          <strong>{order.title}</strong>
-                        </div>
-                        <div>
-                          <Badge tone="ok">{order.status}</Badge>
-                        </div>
-                      </div>
-                      <Button
-                        variant="secondary"
-                        style={{ minHeight: 44 }}
-                        onClick={() => handleOpenReport(order.projectId)}
-                      >
-                        Открыть отчёт
-                      </Button>
-                    </div>
-                  ))}
-                </CardBody>
-              </Card>
+              </Panel>
             ),
           },
           {
-            value: "candidates",
-            label: `Кандидаты с практики (${candidates.length})`,
+            value: "talents",
+            label: `Витрина кандидатов (${talents.length})`,
             content: (
               <div style={{ display: "grid", gap: 12 }}>
                 {!consentGranted && (
-                  <OperationalStrip tag="152-ФЗ" tone="info">
-                    Один из практикантов скрыл свой профиль по 152-ФЗ
+                  <OperationalStrip tag="152-ФЗ" tone="warn">
+                    Стажер С-027 отозвал согласие на публикацию профиля и автоматически скрыт из витрины работодателей.
                   </OperationalStrip>
                 )}
 
-                <div className="cs-grid-2">
-                  {candidates.map((c) => {
-                    const invitedOrderId = invitedMap[c.id];
-                    const invitedOrder = invitedOrderId
-                      ? ndaOrders.find((o) => o.id === invitedOrderId)
-                      : undefined;
-                    const selectId = `msp-invite-${c.slug}`;
-                    const selectName = `mspInvite${c.slug.charAt(0).toUpperCase()}${c.slug.slice(1)}`;
-                    const chosenOrderId = selectedOrderByCandidate[c.id] || ndaOrders[0]?.id || "";
-
-                    return (
-                      <Card key={c.id}>
-                        <CardHeader
-                          title={
-                            <span>
-                              {c.name} ·{" "}
-                              <span style={{ color: "var(--ink-secondary)", fontWeight: 500 }}>
-                                {c.group}
-                              </span>
-                            </span>
-                          }
-                          right={<Badge tone="ok">Согласие 152-ФЗ</Badge>}
-                        />
-                        <CardBody style={{ display: "grid", gap: 10 }}>
-                          <div style={{ fontSize: 13 }}>{c.summary}</div>
-                          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                            {c.caseTags.map((tag) => (
-                              <Badge key={tag} tone="mono">
-                                {tag}
-                              </Badge>
-                            ))}
+                <Panel>
+                  <PanelHeader title="Подтвержденные практиканты с действующим согласием 152-ФЗ" />
+                  <DataTable
+                    rows={talents}
+                    rowKey={(c) => c.id}
+                    columns={[
+                      {
+                        key: "name",
+                        header: "Кандидат",
+                        render: (c) => (
+                          <div style={{ display: "grid", gap: 2 }}>
+                            <strong>{c.name}</strong>
+                            <MonoMeta>
+                              {c.id} · {c.group}
+                            </MonoMeta>
                           </div>
-
-                          {invitedOrderId ? (
-                            <div style={{ paddingTop: 4 }}>
-                              <Badge tone="ok">
-                                Приглашен в заказ {invitedOrderId}
-                                {invitedOrder ? ` - ${invitedOrder.title}` : ""}
-                              </Badge>
-                            </div>
+                        ),
+                      },
+                      { key: "focus", header: "Профиль навыков", render: (c) => <MonoMeta>{c.focus}</MonoMeta> },
+                      { key: "sum", header: "Подтвержденный опыт", render: (c) => c.summary },
+                      {
+                        key: "invite",
+                        header: "Приглашение в заказ",
+                        render: (c) => {
+                          const targetOrder = orderChoice[c.id] || ndaOrders[0]?.id;
+                          const sent = invitedMap[c.id];
+                          return sent ? (
+                            <StateLine tone="ok">Приглашен в {sent}</StateLine>
                           ) : (
-                            <div
-                              style={{
-                                display: "grid",
-                                gap: 8,
-                                paddingTop: 6,
-                                borderTop: "1px solid var(--border-subtle)",
-                              }}
-                            >
-                              <label htmlFor={selectId} style={{ fontSize: 12, fontWeight: 600 }}>
-                                Заказ NDA для приглашения
-                              </label>
-                              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                                <select
-                                  id={selectId}
-                                  name={selectName}
-                                  className="cs-input"
-                                  style={{ flex: "1 1 180px", minHeight: 44 }}
-                                  value={chosenOrderId}
-                                  onChange={(e) =>
-                                    setSelectedOrderByCandidate((prev) => ({
-                                      ...prev,
-                                      [c.id]: e.target.value,
-                                    }))
-                                  }
-                                >
-                                  {ndaOrders.map((o) => (
-                                    <option key={o.id} value={o.id}>
-                                      {o.id} - {o.title}
-                                    </option>
-                                  ))}
-                                </select>
-                                <Button
-                                  variant="secondary"
-                                  style={{ minHeight: 44 }}
-                                  disabled={ndaOrders.length === 0}
-                                  onClick={() => handleInvite(c)}
-                                >
-                                  Пригласить
-                                </Button>
-                              </div>
+                            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                              <select
+                                aria-label={`Выбор заказа для ${c.name}`}
+                                className="cs-select"
+                                style={{ width: 110, minHeight: 28, padding: "2px 6px", fontSize: 12 }}
+                                value={targetOrder}
+                                onChange={(e) => setOrderChoice((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                              >
+                                {ndaOrders.map((o) => (
+                                  <option key={o.id} value={o.id}>
+                                    {o.id}
+                                  </option>
+                                ))}
+                              </select>
+                              <Button
+                                size="sm"
+                                variant="primary"
+                                onClick={() => {
+                                  if (!targetOrder) return;
+                                  setInvitedMap((prev) => ({ ...prev, [c.id]: targetOrder }));
+                                  notify(`Приглашение отправлено: ${c.name} -> заказ ${targetOrder}`);
+                                }}
+                              >
+                                Пригласить
+                              </Button>
                             </div>
-                          )}
-                        </CardBody>
-                      </Card>
-                    );
-                  })}
-                </div>
+                          );
+                        },
+                      },
+                    ]}
+                  />
+                </Panel>
               </div>
             ),
           },
@@ -297,63 +242,43 @@ export const MspCabinetPage: React.FC = () => {
       />
 
       <ModalDialog
-        open={ndaModalOpen}
-        onOpenChange={setNdaModalOpen}
-        title="Создать заказ на проверку (NDA)"
-        description="Сервис добавляется в закрытый Полигон для первичного аудита ИИ-агентами и проверки экспертом."
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        title="Новый закрытый заказ под NDA"
+        description="Стенд будет подключен в изолированном контуре Полигона без передачи данных в учебные организации"
       >
-        <form onSubmit={handleCreateOrder} style={{ display: "grid", gap: 12 }}>
-          <div style={{ display: "grid", gap: 4 }}>
-            <label htmlFor="msp-order-title" style={{ fontSize: 12, fontWeight: 600 }}>
-              Название сервиса или заказа
-            </label>
+        <form style={{ display: "grid", gap: 12 }} onSubmit={handleCreate}>
+          <label htmlFor="nda-order-title" className="cs-field-label">
+            Название проверяемого сервиса
             <input
-              id="msp-order-title"
-              name="mspOrderTitle"
-              type="text"
+              id="nda-order-title"
               className="cs-input"
-              style={{ minHeight: 44 }}
-              placeholder="Например: API логистики (Docker + LLM)"
+              required
               value={orderTitle}
               onChange={(e) => setOrderTitle(e.target.value)}
+              placeholder="API личного кабинета аптечной сети"
             />
-          </div>
-
-          <div style={{ display: "grid", gap: 4 }}>
-            <label htmlFor="msp-order-url" style={{ fontSize: 12, fontWeight: 600 }}>
-              Целевой URL стенда
-            </label>
+          </label>
+          <label htmlFor="nda-order-url" className="cs-field-label">
+            URL тестового стенда (опционально)
             <input
-              id="msp-order-url"
-              name="mspOrderUrl"
-              type="url"
-              className="cs-input"
-              style={{ minHeight: 44 }}
-              placeholder="https://staging.company.local"
+              id="nda-order-url"
+              className="cs-input mono"
               value={orderUrl}
               onChange={(e) => setOrderUrl(e.target.value)}
+              placeholder="https://api-staging.company.local"
             />
-          </div>
-
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4 }}>
-            <Button
-              variant="secondary"
-              style={{ minHeight: 44 }}
-              onClick={() => setNdaModalOpen(false)}
-            >
+          </label>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+            <Button variant="ghost" onClick={() => setModalOpen(false)}>
               Отмена
             </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              style={{ minHeight: 44 }}
-              disabled={!orderTitle.trim()}
-            >
-              Создать заказ
+            <Button type="submit" variant="primary" disabled={!orderTitle.trim()}>
+              Создать и отправить в Полигон
             </Button>
           </div>
         </form>
       </ModalDialog>
-    </>
+    </div>
   );
 };

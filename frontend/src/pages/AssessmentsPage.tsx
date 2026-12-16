@@ -1,177 +1,258 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
-  Badge,
   Button,
-  Card,
-  CardBody,
-  CardHeader,
-  KpiTile,
+  CodeBlock,
+  DataTable,
+  Icons,
+  LedgerBar,
+  MonoMeta,
   OperationalStrip,
   PageHeader,
+  Panel,
+  PanelBody,
+  PanelHeader,
+  StateLine,
+  StatusStrip,
 } from "../design-system";
-import { type TraineeMember, useAppStore } from "../store/appStore";
+import { useAppStore } from "../store/appStore";
 
-function readinessTone(readiness: TraineeMember["readiness"]): "ok" | "warn" | "neutral" {
-  if (readiness === "Рекомендован к найму") return "ok";
-  if (readiness === "Требует ревью") return "warn";
-  return "neutral";
-}
+const CRITERIA_LABELS = [
+  "1. Самостоятельная локализация инцидента без подсказок ИИ (blind_no_ai)",
+  "2. Соблюдение изоляции ОУ, маскирования ПДн и требований 152-ФЗ / 187-ФЗ",
+  "3. Воспроизводимость доказательства и корректность плана устранения",
+] as const;
 
 export const AssessmentsPage: React.FC = () => {
-  const { role, team, updateTeamNote } = useAppStore();
-  const [selectedId, setSelectedId] = useState<string>(() => team[0]?.id ?? "");
+  const {
+    role,
+    assessments,
+    incidents,
+    updateAssessmentCriteria,
+    confirmL2Recheck,
+    exportScos,
+  } = useAppStore();
 
-  const selected = team.find((m) => m.id === selectedId) ?? team[0];
-  const [readiness, setReadiness] = useState<TraineeMember["readiness"]>(
-    selected?.readiness ?? "Набирает опыт"
-  );
-  const [note, setNote] = useState<string>(selected?.mentorNote ?? "");
+  const [selectedId, setSelectedId] = useState<string>(() => assessments[0]?.id ?? "");
 
-  useEffect(() => {
-    if (!selected) return;
-    setReadiness(selected.readiness);
-    setNote(selected.mentorNote);
-  }, [selected?.id, selected?.readiness, selected?.mentorNote]);
-
-  if (role !== "l2") {
+  if (role !== "l2" && role !== "curator") {
     return (
       <OperationalStrip tag="RBAC 403" tone="crit">
-        Раздел «Команда практики» доступен только эксперту-наставнику.
+        Раздел аттестации и ГИС СЦОС доступен только Наставнику L2 и Куратору / Методисту.
       </OperationalStrip>
     );
   }
 
-  const readyCount = team.filter((m) => m.readiness === "Рекомендован к найму").length;
+  const selected = assessments.find((a) => a.id === selectedId) ?? assessments[0];
+  const totalScore = selected.criteria[0] + selected.criteria[1] + selected.criteria[2];
+  const passedThreshold = totalScore >= 5;
+  const canExportScos = role === "curator" && passedThreshold && selected.recheckedByL2_2 && !selected.scosExported;
+  const blindIncident = incidents.find((i) => i.id === selected.blindIncidentId);
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selected) return;
-    updateTeamNote(selected.id, readiness, note);
-  };
+  const passedCount = assessments.filter((a) => a.criteria[0] + a.criteria[1] + a.criteria[2] >= 5).length;
 
   return (
-    <>
+    <div style={{ display: "grid", gap: 12 }}>
       <PageHeader
-        title="Команда практики · Стажеры"
+        title="Аттестация стажеров (blind_no_ai · рубрика 0-6 · ГИС СЦОС)"
         meta={
           <>
-            <Badge tone="mono">Стажеров в смене: {team.length}</Badge>
-            <Badge tone="ok">Рекомендованы к найму: {readyCount}</Badge>
+            <MonoMeta>Проходной порог: &gt;= 5 / 6</MonoMeta>
+            <MonoMeta>Выборка слепой перепроверки L2-2: 20%</MonoMeta>
+            <MonoMeta>Режим проверки: ИИ физически отключен</MonoMeta>
           </>
+        }
+        actions={
+          <Button
+            variant="primary"
+            disabled={!canExportScos}
+            onClick={() => exportScos(selected.id)}
+            title={
+              role !== "curator"
+                ? "Выгрузку в ГИС СЦОС подписывает только Куратор / Методист"
+                : !passedThreshold || !selected.recheckedByL2_2
+                ? "Требуются балл >= 5/6 и подтверждение L2-2"
+                : "Выгрузить ведомость в ГИС СЦОС"
+            }
+          >
+            <Icons.CertificateCheck size={15} aria-hidden />
+            {selected.scosExported
+              ? `Выгружено: ${selected.scosReceiptId}`
+              : "Зачесть и выгрузить в ГИС СЦОС"}
+          </Button>
         }
       />
 
+      <OperationalStrip tag="BLIND_NO_AI · КОНТРОЛЬ" tone="info">
+        Оценивание строится исключительно по контрольным артефактам без участия ИИ-помощника. Наставник L2 выставляет критерии 0-6, независимый L2-2 перепроверяет 20% выборку, Куратор выгружает в ГИС СЦОС.
+      </OperationalStrip>
+
+      <LedgerBar
+        items={[
+          { label: "Зачетов >= 5/6", value: `${passedCount} / ${assessments.length}`, sub: "проходной порог 5" },
+          {
+            label: "Выбрана карточка",
+            value: `${selected.id} · ${totalScore}/6`,
+            sub: passedThreshold ? "зачет выполнен" : "назначена пересдача",
+          },
+          {
+            label: "Бюджет L2 по работе",
+            value: `${selected.mentorMinutes} / 20 мин`,
+            sub: "норматив на неделю",
+          },
+        ]}
+      />
+
       <div className="cs-split-master">
-        <aside aria-label="Стажеры на практике" style={{ display: "grid", gap: 8 }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-secondary)" }}>
-            Состав смены
+        {/* Left List of Examinees */}
+        <Panel>
+          <PanelHeader title="Экзаменационная ведомость" />
+          <div>
+            {assessments.map((item) => {
+              const sum = item.criteria[0] + item.criteria[1] + item.criteria[2];
+              const isSelected = item.id === selected.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`cs-queue-item ${isSelected ? "selected" : ""} ${sum < 5 ? "crit" : ""}`}
+                  onClick={() => setSelectedId(item.id)}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <MonoMeta>{item.id}</MonoMeta>
+                    <strong className="mono" style={{ color: sum >= 5 ? "var(--ok-ink)" : "var(--signal-ink)" }}>
+                      {sum} / 6
+                    </strong>
+                  </div>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>{item.traineeName}</div>
+                  <div style={{ fontSize: 11.5, color: "var(--ink-secondary)" }}>{item.group}</div>
+                  <div style={{ paddingTop: 2 }}>
+                    <StateLine tone={item.scosExported ? "ok" : sum < 5 ? "crit" : item.recheckedByL2_2 ? "ok" : "warn"}>
+                      {item.scosExported
+                        ? `ГИС СЦОС (${item.scosReceiptId})`
+                        : sum < 5
+                        ? "Пересдача (< 5/6)"
+                        : item.recheckedByL2_2
+                        ? "Перепроверено L2-2 · готово к СЦОС"
+                        : "Ожидает L2-2"}
+                    </StateLine>
+                  </div>
+                </button>
+              );
+            })}
           </div>
-          {team.map((member) => {
-            const isSelected = selected?.id === member.id;
-            return (
-              <Button
-                key={member.id}
-                aria-pressed={isSelected}
-                onClick={() => setSelectedId(member.id)}
-                style={{
-                  minHeight: 44,
-                  height: "auto",
-                  padding: "10px 12px",
-                  flexDirection: "column",
-                  alignItems: "flex-start",
-                  gap: 6,
-                  textAlign: "left",
-                  background: isSelected ? "var(--bg-active-nav)" : undefined,
-                  borderColor: isSelected ? "var(--cta-bg)" : undefined,
-                }}
-              >
-                <div style={{ display: "flex", flexDirection: "column", gap: 2, width: "100%" }}>
-                  <strong>{member.name}</strong>
-                  <span style={{ fontSize: 12, color: "var(--ink-secondary)", fontWeight: 400 }}>
-                    {member.group}
-                  </span>
+        </Panel>
+
+        {/* Right Assessment Rubric & L2-2 Recheck */}
+        <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
+          <Panel>
+            <PanelHeader
+              title={`Критерии оценки · ${selected.traineeName} (${selected.id})`}
+              right={
+                <strong className="mono" style={{ fontSize: 14 }}>
+                  Итог: {totalScore} / 6
+                </strong>
+              }
+            />
+            <DataTable
+              rows={CRITERIA_LABELS.map((label, idx) => ({
+                idx: idx as 0 | 1 | 2,
+                label,
+                score: selected.criteria[idx],
+              }))}
+              rowKey={(r) => r.label}
+              columns={[
+                { key: "c", header: "Критерий рубрики (0-2 балла)", render: (r) => r.label },
+                {
+                  key: "s",
+                  header: "Оценка",
+                  render: (r) =>
+                    role === "l2" && !selected.scosExported ? (
+                      <div style={{ display: "inline-flex", gap: 4 }}>
+                        {[0, 1, 2].map((val) => (
+                          <Button
+                            key={val}
+                            size="sm"
+                            variant={r.score === val ? "primary" : "ghost"}
+                            onClick={() => updateAssessmentCriteria(selected.id, r.idx, val)}
+                          >
+                            {val}
+                          </Button>
+                        ))}
+                      </div>
+                    ) : (
+                      <strong className="mono">{r.score} / 2</strong>
+                    ),
+                },
+                {
+                  key: "v",
+                  header: "Вердикт",
+                  render: (r) => (
+                    <StateLine tone={r.score === 2 ? "ok" : r.score === 1 ? "warn" : "crit"}>
+                      {r.score === 2 ? "Полностью" : r.score === 1 ? "С замечанием" : "Не выполнено"}
+                    </StateLine>
+                  ),
+                },
+              ]}
+            />
+          </Panel>
+
+          <div className="cs-grid-2">
+            <Panel>
+              <PanelHeader title="Слепая перепроверка L2-2 (20% контроль)" />
+              <PanelBody style={{ display: "grid", gap: 10 }}>
+                <StateLine tone={selected.recheckedByL2_2 ? "ok" : "warn"}>
+                  {selected.recheckedByL2_2
+                    ? `Независимый L2-2 подтвердил оценку: ${selected.recheckScore}/6`
+                    : "Контрольная перепроверка L2-2 еще не зафиксирована"}
+                </StateLine>
+                <div style={{ fontSize: 12.5, color: "var(--ink-secondary)" }}>
+                  Вторая линия проверки не видит первичную отметку наставника смены до выставления своей оценки.
                 </div>
-                <Badge tone={readinessTone(member.readiness)}>{member.readiness}</Badge>
-              </Button>
-            );
-          })}
-        </aside>
-
-        {selected && (
-          <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
-            <Card>
-              <CardHeader
-                title={
-                  <span>
-                    {selected.name} ·{" "}
-                    <span style={{ color: "var(--ink-secondary)", fontWeight: 500 }}>
-                      {selected.group}
-                    </span>
-                  </span>
-                }
-                right={<Badge tone={readinessTone(selected.readiness)}>{selected.readiness}</Badge>}
-              />
-              <CardBody style={{ display: "grid", gap: 12 }}>
-                <div style={{ fontSize: 13 }}>
-                  <span style={{ color: "var(--ink-secondary)" }}>Активный проект: </span>
-                  <strong>{selected.activeProject}</strong>
-                </div>
-                <div className="cs-grid-2">
-                  <KpiTile value={String(selected.closedSoc)} label="Закрытых кейсов SOC" />
-                  <KpiTile value={String(selected.verifiedBugs)} label="Подтвержденных багов" />
-                </div>
-              </CardBody>
-            </Card>
-
-            <Card>
-              <CardHeader title="Отзыв наставника" />
-              <CardBody>
-                <form onSubmit={handleSave} style={{ display: "grid", gap: 12 }}>
-                  <div style={{ display: "grid", gap: 6 }}>
-                    <label htmlFor="team-readiness" style={{ fontSize: 12.5, fontWeight: 600 }}>
-                      Готовность к реальным проектам и найму
-                    </label>
-                    <select
-                      id="team-readiness"
-                      name="teamReadiness"
-                      className="cs-input"
-                      style={{ minHeight: 44 }}
-                      value={readiness}
-                      onChange={(e) => setReadiness(e.target.value as TraineeMember["readiness"])}
-                    >
-                      <option value="Рекомендован к найму">Рекомендован к найму</option>
-                      <option value="Набирает опыт">Набирает опыт</option>
-                      <option value="Требует ревью">Требует ревью</option>
-                    </select>
-                  </div>
-
-                  <div style={{ display: "grid", gap: 6 }}>
-                    <label htmlFor="team-note" style={{ fontSize: 12.5, fontWeight: 600 }}>
-                      Заметка наставника по итогам смены
-                    </label>
-                    <textarea
-                      id="team-note"
-                      name="teamNote"
-                      className="cs-input"
-                      rows={4}
-                      style={{ resize: "vertical", minHeight: 96 }}
-                      value={note}
-                      onChange={(e) => setNote(e.target.value)}
-                      placeholder="Опишите сильные стороны стажера и зоны роста..."
-                    />
-                  </div>
-
-                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                    <Button type="submit" variant="primary" style={{ minHeight: 44 }}>
-                      Сохранить отзыв наставника
+                {role === "l2" && !selected.recheckedByL2_2 && (
+                  <div>
+                    <Button size="sm" variant="secondary" onClick={() => confirmL2Recheck(selected.id, totalScore)}>
+                      Зафиксировать результат L2-2 ({totalScore}/6)
                     </Button>
                   </div>
-                </form>
-              </CardBody>
-            </Card>
+                )}
+              </PanelBody>
+            </Panel>
+
+            <Panel>
+              <PanelHeader
+                title={`Контрольный артефакт (${selected.blindIncidentId})`}
+                right={<MonoMeta>PII: masked</MonoMeta>}
+              />
+              <PanelBody style={{ display: "grid", gap: 8 }}>
+                {blindIncident ? (
+                  <>
+                    <div style={{ fontSize: 12.5, fontWeight: 600 }}>{blindIncident.title}</div>
+                    <CodeBlock>
+                      {blindIncident.manualTraineeNote ||
+                        "Ручной разбор сохранен в протоколе смены (самостоятельная локализация без ИИ)."}
+                    </CodeBlock>
+                  </>
+                ) : (
+                  <div style={{ fontSize: 12.5 }}>Контрольный тикет без ИИ зафиксирован в архиве.</div>
+                )}
+              </PanelBody>
+            </Panel>
           </div>
-        )}
+
+          <StatusStrip
+            left={
+              <StateLine tone={passedThreshold && selected.recheckedByL2_2 ? "ok" : "warn"}>
+                {selected.scosExported
+                  ? `Передано в ГИС СЦОС (${selected.scosReceiptId})`
+                  : passedThreshold && selected.recheckedByL2_2
+                  ? "Условия зачета выполнены — готово к выгрузке Куратором"
+                  : "Для выгрузки требуются >= 5/6 и подтверждение слепой перепроверки L2-2"}
+              </StateLine>
+            }
+            right={<MonoMeta>Бюджет L2: {selected.mentorMinutes} / 20 мин</MonoMeta>}
+          />
+        </div>
       </div>
-    </>
+    </div>
   );
 };

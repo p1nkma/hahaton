@@ -1,134 +1,120 @@
 :root {
   /* Typography */
-  --font-sans: "Golos Text", "Ubuntu Sans", "Lato", "Noto Sans", sans-serif;
+  --font-sans: "Google Sans", "Noto Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "DejaVu Sans Mono", monospace;
 
-  /* Figma UI Kit Concentric Radii & Layout Metrics */
-  --radius-chip: 6px;
-  --ui-atoms-little-button: 8px;
-  --ui-atoms-middle-button: 8px;
-  --ui-atoms-heavy-button: 10px;
-  --ui-atoms-selection-x1: 8px;
-  --radius-sm: var(--ui-atoms-little-button);
-  --radius-md: 16px;
-  --radius-modal: 18px;
-  --sidebar-w: 224px;
-  --sidebar-collapsed-w: 58px;
-  --topbar-h: 44px;
-  --dock-w: 344px;
+  /* Strictly 4px Grid Radii (ONLY 0, 4, 8, 12px - zero pills, zero off-grid corners) */
+  --radius-0: 0px;
+  --radius-4: 4px;
+  --radius-8: 8px;
+  --radius-12: 12px;
 
-  /* Light Architectural Slate (single primary accent, low-chroma telemetry) */
-  --bg-canvas: #f4f6fa;
-  --bg-surface: #ffffff;
-  --bg-rail: #f8f9fc;
-  --bg-strip: #eef1f6;
-  --bg-code: #f6f8fb;
-  --bg-hover: #eaeef5;
-  --bg-active-nav: rgba(29, 108, 224, 0.09);
-  --active-nav-ink: #1558bd;
+  /* Mineral Architectural Surfaces (from #A8AAB1 / #313543 / #EF3E2C - zero pure #FFFFFF slabs) */
+  --bg-canvas: #e6e8ec;
+  --bg-panel: #f1f2f4;
+  --bg-panel-alt: #e9ebef;
+  --bg-hover: #dfe2e8;
+  --bg-active: #d7dce4;
+  --bg-code: #e4e7ec;
 
-  --ink-primary: #181c24;
-  --ink-secondary: #4e5768;
-  --ink-muted: #626d80;
+  /* Top Command Chrome */
+  --chrome-bg: #313543;
+  --chrome-elevated: #3c4152;
+  --chrome-border: #474d60;
+  --chrome-ink: #f1f2f4;
+  --chrome-ink-muted: #a8aab1;
 
-  --border-subtle: #e4e8f0;
-  --border-medium: #cfd6e3;
-  --border-strong: #adb7c9;
+  /* Text Hierarchy */
+  --ink-primary: #1d212b;
+  --ink-secondary: #484f5e;
+  --ink-muted: #656c7b;
 
-  /* Single Primary Accent (Cobalt) */
-  --cta-bg: #1d6ce0;
-  --cta-hover: #1558bd;
-  --cta-active: #11479a;
-  --cta-ink: #ffffff;
+  /* Structural Dividers & Slate Accent (#A8AAB1 anchored) */
+  --slate-core: #a8aab1;
+  --border-subtle: #d1d5dc;
+  --border-strong: #a8aab1;
 
-  --sec-bg: #eaeef5;
-  --sec-hover: #dde3ee;
-  --sec-ink: #181c24;
+  /* Primary Action (#313543 Deep Charcoal Slate) */
+  --cta-bg: #313543;
+  --cta-hover: #242733;
+  --cta-active: #191c25;
+  --cta-ink: #f1f2f4;
 
-  /* Hairline Workbench Tabs */
-  --tab-track-bg: transparent;
-  --tab-track-border: #e4e8f0;
-  --tab-track-ink: #525b6c;
-  --tab-active-bg: transparent;
-  --tab-active-ink: #181c24;
-  --tab-indicator: #1d6ce0;
+  --sec-bg: #e2e5ea;
+  --sec-hover: #d6dae2;
+  --sec-ink: #1d212b;
 
-  /* Restrained Dot & Semantic Telemetry */
-  --ok-dot: #238662;
-  --ok-bg: rgba(35, 134, 98, 0.08);
-  --ok-border: rgba(35, 134, 98, 0.24);
-  --ok-ink: #176045;
+  /* Signal Vermilion (#EF3E2C - rationed for Critical Security Alerts, Breach & STOP-RULE) */
+  --signal: #ef3e2c;
+  --signal-ink: #b22415;
+  --signal-bg: rgba(239, 62, 44, 0.08);
+  --signal-border: rgba(239, 62, 44, 0.34);
 
-  --warn-dot: #c2781a;
-  --warn-bg: rgba(194, 120, 26, 0.08);
-  --warn-border: rgba(194, 120, 26, 0.25);
-  --warn-ink: #8a520d;
+  /* Desaturated Operational Statuses */
+  --ok-marker: #266b54;
+  --ok-ink: #1c5542;
+  --ok-bg: rgba(38, 107, 84, 0.08);
+  --ok-border: rgba(38, 107, 84, 0.26);
 
-  --crit-dot: #b93245;
-  --crit-bg: rgba(185, 50, 69, 0.07);
-  --crit-border: rgba(185, 50, 69, 0.24);
-  --crit-ink: #992234;
+  --warn-marker: #9e6318;
+  --warn-ink: #7d4c0e;
+  --warn-bg: rgba(158, 99, 24, 0.09);
+  --warn-border: rgba(158, 99, 24, 0.28);
 
-  /* Subtle Architectural Shadows */
-  --shadow-xxs: 0px 1px 2px 0px rgba(24, 28, 36, 0.04);
-  --shadow-xs: 0px 1px 3px 0px rgba(24, 28, 36, 0.06), 0px 1px 2px 0px rgba(24, 28, 36, 0.03);
-  --shadow-md: 0px 8px 18px -2px rgba(24, 28, 36, 0.09), 0px 2px 6px -1px rgba(24, 28, 36, 0.04);
+  /* Overlays Only (flat border hierarchy for workbench panels) */
+  --shadow-overlay: 0 12px 28px rgba(29, 33, 43, 0.16);
+  --overlay-scrim: rgba(24, 27, 36, 0.42);
 
-  --overlay-scrim: rgba(15, 17, 21, 0.36);
+  /* Shell Metrics */
+  --header-h: 44px;
+  --subnav-h: 40px;
 }
 
 [data-theme="dark"] {
-  --bg-canvas: #0f1115;
-  --bg-surface: #171a20;
-  --bg-rail: #13161b;
-  --bg-strip: #1e222a;
-  --bg-code: #12151a;
-  --bg-hover: #222730;
-  --bg-active-nav: rgba(59, 130, 246, 0.14);
-  --active-nav-ink: #7bb0ff;
+  --bg-canvas: #16181e;
+  --bg-panel: #1f222a;
+  --bg-panel-alt: #272b35;
+  --bg-hover: #2e3340;
+  --bg-active: #343a49;
+  --bg-code: #181b22;
 
-  --ink-primary: #e6e9ef;
-  --ink-secondary: #9aa3b2;
-  --ink-muted: #6c7585;
+  --chrome-bg: #13151b;
+  --chrome-elevated: #232732;
+  --chrome-border: #313543;
+  --chrome-ink: #eceef2;
+  --chrome-ink-muted: #a8aab1;
 
-  --border-subtle: #252a34;
-  --border-medium: #313845;
-  --border-strong: #465063;
+  --ink-primary: #e6e8ec;
+  --ink-secondary: #a8aab1;
+  --ink-muted: #7f8594;
 
-  --cta-bg: #2b77e5;
-  --cta-hover: #3d87f0;
-  --cta-active: #1d6ce0;
-  --cta-ink: #ffffff;
+  --border-subtle: #313543;
+  --border-strong: #4d5366;
 
-  --sec-bg: #222730;
-  --sec-hover: #2b313c;
-  --sec-ink: #e6e9ef;
+  --cta-bg: #e6e8ec;
+  --cta-hover: #d4d7de;
+  --cta-active: #c2c6d0;
+  --cta-ink: #1d212b;
 
-  --tab-track-bg: transparent;
-  --tab-track-border: #252a34;
-  --tab-track-ink: #9aa3b2;
-  --tab-active-bg: transparent;
-  --tab-active-ink: #ffffff;
-  --tab-indicator: #4c93f7;
+  --sec-bg: #2a2f3b;
+  --sec-hover: #353b4a;
+  --sec-ink: #e6e8ec;
 
-  --ok-dot: #46b88d;
-  --ok-bg: rgba(70, 184, 141, 0.11);
-  --ok-border: rgba(70, 184, 141, 0.28);
+  --signal: #ef3e2c;
+  --signal-ink: #ff7a6b;
+  --signal-bg: rgba(239, 62, 44, 0.14);
+  --signal-border: rgba(239, 62, 44, 0.4);
+
+  --ok-marker: #4db38d;
   --ok-ink: #72cfab;
+  --ok-bg: rgba(77, 179, 141, 0.12);
+  --ok-border: rgba(77, 179, 141, 0.3);
 
-  --warn-dot: #df9e42;
-  --warn-bg: rgba(223, 158, 66, 0.11);
-  --warn-border: rgba(223, 158, 66, 0.28);
-  --warn-ink: #ebc07c;
+  --warn-marker: #d49642;
+  --warn-ink: #ebbc77;
+  --warn-bg: rgba(212, 150, 66, 0.12);
+  --warn-border: rgba(212, 150, 66, 0.3);
 
-  --crit-dot: #e06374;
-  --crit-bg: rgba(224, 99, 116, 0.12);
-  --crit-border: rgba(224, 99, 116, 0.30);
-  --crit-ink: #ef929f;
-
-  --shadow-xxs: none;
-  --shadow-xs: none;
-  --shadow-md: 0px 12px 28px rgba(0, 0, 0, 0.48);
-
-  --overlay-scrim: rgba(0, 0, 0, 0.65);
+  --shadow-overlay: 0 16px 36px rgba(0, 0, 0, 0.45);
+  --overlay-scrim: rgba(8, 10, 14, 0.65);
 }
