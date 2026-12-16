@@ -10,3 +10,4 @@ export * from "./molecules/StatusStrip";
 export * from "./molecules/Tabs";
 export * from "./organisms/SlideOverDrawer";
 export * from "./organisms/ModalDialog";
+export * from "./organisms/AgentChatDock";

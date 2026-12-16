@@ -1,106 +1,143 @@
 import React, { useState } from "react";
 import { Download } from "lucide-react";
-import { AlertBanner, Badge, Button, Card, CardHeader, DataTable, KpiTile, PageHeader, Tabs } from "../design-system";
+import {
+  Badge, Button, Card, CardBody, CardHeader, DataTable, KpiTile, OperationalStrip, PageHeader, Tabs,
+} from "../design-system";
 import { useAppStore } from "../store/appStore";
 
-export const ReportsPage: React.FC = () => {
-  const { role, autoCloseBlocked, toggleAutoCloseStop, nckciReceipt } = useAppStore();
-  const isOrgAdmin = role === "org_admin";
-  const [tab, setTab] = useState(isOrgAdmin ? "cohorts" : "overview");
+const COHORTS = [
+  { cohort: "Май 2027 (база T0)", delivered: 200, clicks: 40, clickRate: 20, mfa: 26 },
+  { cohort: "Ноябрь 2027 (после обучения)", delivered: 200, clicks: 14, clickRate: 7, mfa: 91 },
+];
 
-  const tabs = isOrgAdmin
-    ? [
-        {
-          value: "cohorts",
-          label: "Срез ОУ-015 и 2FA",
-          content: (
-            <Card>
-              <CardHeader title="Сопоставимые когорты 2FA и фишинга (ОУ-015, без ФИО)" />
-              <DataTable
-                rowKey={(r) => r.cohort}
-                rows={[
-                  { cohort: "Май 2027 (база T0)", delivered: 200, clicks: "40 (20,0%)", mfa: "26%" },
-                  { cohort: "Ноябрь 2027 (Волна 2)", delivered: 200, clicks: "14 (7,0% · -65%)", mfa: "91%" },
-                ]}
-                columns={[
-                  { key: "c", header: "Когорта", render: (r) => <strong>{r.cohort}</strong> },
-                  { key: "d", header: "Доставлено", render: (r) => r.delivered },
-                  { key: "k", header: "Клики (%)", render: (r) => r.clicks },
-                  { key: "m", header: "Охват 2FA", render: (r) => <Badge tone="ok">{r.mfa}</Badge> },
-                ]}
-              />
-            </Card>
-          ),
-        },
-      ]
-    : [
+const OVERVIEW = {
+  connectedOrganizations: 15,
+  totalOrganizations: 15,
+  meanMttrMinutes: 1100,
+  targetMttrMinutes: 1440,
+  backgroundFilteredPercent: 87,
+  canaryPercent: 0,
+};
+
+export const ReportsPage: React.FC = () => {
+  const { role, autoCloseStopped, recheckStopRule, incidents } = useAppStore();
+  const [tab, setTab] = useState("overview");
+
+  if (role !== "org_admin" && role !== "curator" && role !== "l2") return null;
+
+  const isOrgAdmin = role === "org_admin";
+  const cohortReport = { orgId: "OU-015", cohorts: COHORTS };
+  const notifications = incidents
+    .filter((incident) => incident.nckciReceipt)
+    .map(({ id, orgId, nckciReceipt }) => ({ id, orgId, receipt: nckciReceipt }));
+  const review = [
+    { stream: "Фоновые события", inSoc: 13, filtered: 87, missed: 0, total: 100 },
+    { stream: "Боевые инциденты", inSoc: autoCloseStopped ? 49 : 50, filtered: 0, missed: autoCloseStopped ? 1 : 0, total: 50 },
+  ];
+
+  const downloadReport = () => {
+    const snapshot = isOrgAdmin ? cohortReport : {
+      ...cohortReport,
+      overview: OVERVIEW,
+      eventReview: { sampleSize: 150, autoCloseStopped, matrix: review },
+      notifications,
+    };
+    const blob = new Blob([JSON.stringify({ generatedAt: new Date().toISOString(), ...snapshot }, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = isOrgAdmin ? "ou-015-cyber-hygiene.json" : "cybershield55-summary.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const header = (
+    <PageHeader
+      title={isOrgAdmin ? "Кибергигиена и 2FA ОУ-015" : "Центр отчетов и MLOps"}
+      actions={
+        <Button variant="primary" onClick={downloadReport}>
+          <Download size={15} aria-hidden /> Экспорт JSON
+        </Button>
+      }
+    />
+  );
+  const cohortTable = (
+    <Card>
+      <CardHeader title="Сопоставимые когорты ОУ-015" />
+      <DataTable
+        rows={COHORTS}
+        rowKey={(row) => row.cohort}
+        columns={[
+          { key: "cohort", header: "Когорта", render: (row) => row.cohort },
+          { key: "delivered", header: "Писем доставлено", render: (row) => row.delivered },
+          { key: "clicks", header: "Переходы по ссылке", render: (row) => `${row.clicks} (${row.clickRate}%)` },
+          { key: "mfa", header: "Охват 2FA", render: (row) => `${row.mfa}%` },
+        ]}
+      />
+    </Card>
+  );
+
+  if (isOrgAdmin) return <>{header}{cohortTable}</>;
+
+  return (
+    <>
+      {header}
+      <Tabs value={tab} onValueChange={setTab} items={[
         {
           value: "overview",
-          label: "1. Обзор региона",
+          label: "Обзор",
           content: (
-            <div className="cs-grid-4">
-              <KpiTile value="15 / 15" label="ОУ на связи (Волна 2)" />
-              <KpiTile value="18ч 20м" label="Средний MTTR (цель <= 24ч)" />
-              <KpiTile value="91% / -65%" label="Охват 2FA / Клики ОУ-015" />
-              <KpiTile value="87% / 0%" label="Отсев ИИ / Маяки Canary" />
+            <div style={{ display: "grid", gap: 12 }}>
+              {autoCloseStopped && (
+                <OperationalStrip
+                  tag="STOP-RULE"
+                  action={<Button size="sm" variant="ghost" onClick={() => setTab("mlops")}>К выборке</Button>}
+                >
+                  Автозакрытие остановлено: в event_review обнаружен критический пропуск.
+                </OperationalStrip>
+              )}
+              <div className="cs-grid-4">
+                <KpiTile value="15/15" label="ОУ на связи, волна 2" />
+                <KpiTile value="18 ч 20 мин" label="Средний MTTR" />
+                <KpiTile value="91% / -65%" label="ОУ-015: охват 2FA / изменение числа переходов" />
+                <KpiTile value="87% / 0%" label="Отсев фоновых событий / Canary" />
+              </div>
+              <Card>
+                <CardHeader title="Сводка MTTR" />
+                <CardBody>Среднее время устранения - 18 ч 20 мин при цели до 24 ч. До порога - 5 ч 40 мин.</CardBody>
+              </Card>
             </div>
           ),
         },
+        { value: "ou", label: "ОУ-015", content: cohortTable },
         {
-          value: "cohorts",
-          label: "2. Срез ОУ и 2FA (ОУ-015)",
-          content: (
-            <Card>
-              <CardHeader title="Сопоставимые когорты ОУ-015 (без ПДн сотрудников)" />
-              <DataTable
-                rowKey={(r) => r.cohort}
-                rows={[
-                  { cohort: "Май 2027 (база T0)", delivered: 200, clicks: "40 (20,0%)", mfa: "26%" },
-                  { cohort: "Ноябрь 2027 (после обучения)", delivered: 200, clicks: "14 (7,0% · -65%)", mfa: "91%" },
-                ]}
-                columns={[
-                  { key: "c", header: "Когорта", render: (r) => <strong>{r.cohort}</strong> },
-                  { key: "d", header: "Письма", render: (r) => r.delivered },
-                  { key: "k", header: "Клики", render: (r) => r.clicks },
-                  { key: "m", header: "Охват 2FA", render: (r) => <Badge tone="ok">{r.mfa}</Badge> },
-                ]}
-              />
-            </Card>
-          ),
-        },
-        {
-          value: "audit",
-          label: "3. Аудит ИИ (event_review n=150)",
+          value: "mlops",
+          label: "Аудит ИИ",
           content: (
             <Card>
               <CardHeader
-                title="Контрольная выборка ИИ (n = 150)"
-                right={
-                  <Button size="sm" variant="secondary" onClick={toggleAutoCloseStop}>
-                    {autoCloseBlocked ? "Снять стоп после перепроверки L2" : "Имитировать пропуск (СТОП)"}
+                title="Матрица event_review (n=150)"
+                right={role === "l2" ? (
+                  <Button size="sm" disabled={!autoCloseStopped} onClick={recheckStopRule}>
+                    {autoCloseStopped ? "Снять стоп после перепроверки" : "Стоп-кран снят"}
                   </Button>
-                }
+                ) : <Badge>Только чтение</Badge>}
               />
               <DataTable
-                rowKey={(r) => r.stream}
-                rows={[
-                  { stream: "Фоновые события", total: 100, detail: "87 отсеяно (87,0% >= 85%) / 13 в SOC", ok: true },
-                  {
-                    stream: "Боевые инциденты",
-                    total: 50,
-                    detail: autoCloseBlocked ? "49 в SOC / 1 критический пропуск" : "50 в SOC / 0 пропусков (перепроверено L2)",
-                    ok: !autoCloseBlocked,
-                  },
-                ]}
+                rows={review}
+                rowKey={(row) => row.stream}
                 columns={[
-                  { key: "s", header: "Поток", render: (r) => <strong>{r.stream}</strong> },
-                  { key: "t", header: "Всего", render: (r) => r.total },
-                  { key: "d", header: "Разбор L2", render: (r) => r.detail },
-                  {
-                    key: "st",
-                    header: "Статус",
-                    render: (r) => <Badge tone={r.ok ? "ok" : "crit"}>{r.ok ? "OK" : "СТОП"}</Badge>,
-                  },
+                  { key: "stream", header: "Поток", render: (row) => row.stream },
+                  { key: "total", header: "Всего", render: (row) => row.total },
+                  { key: "soc", header: "Передано в SOC", render: (row) => row.inSoc },
+                  { key: "filtered", header: "Отсеяно", render: (row) => row.filtered },
+                  { key: "missed", header: "Пропущено", render: (row) => (
+                    row.missed ? <Badge tone="crit">{row.missed} критический</Badge> : row.missed
+                  ) },
                 ]}
               />
             </Card>
@@ -108,66 +145,24 @@ export const ReportsPage: React.FC = () => {
         },
         {
           value: "nckci",
-          label: "4. Реестр НКЦКИ",
+          label: "НКЦКИ",
           content: (
             <Card>
-              <CardHeader title="Уведомления по 187-ФЗ (таблица notification)" />
+              <CardHeader title="Уведомления по 187-ФЗ" />
               <DataTable
-                rowKey={(r) => r.id}
-                rows={[{ id: "И-1042", org: "БОНУ ОУ-015", signer: "Н-02 · Морозов Д.", receipt: nckciReceipt, status: "Принято" }]}
+                rows={notifications}
+                rowKey={(row) => row.id}
                 columns={[
-                  { key: "id", header: "Инцидент", render: (r) => <strong>{r.id}</strong> },
-                  { key: "org", header: "ОУ", render: (r) => r.org },
-                  { key: "s", header: "Подписал L2", render: (r) => r.signer },
-                  { key: "r", header: "Квитанция", render: (r) => <code>{r.receipt}</code> },
-                  { key: "st", header: "Статус", render: (r) => <Badge tone="ok">{r.status}</Badge> },
+                  { key: "id", header: "Инцидент", render: (row) => row.id },
+                  { key: "org", header: "ОУ", render: (row) => row.orgId },
+                  { key: "receipt", header: "Квитанция", render: (row) => <code>{row.receipt}</code> },
                 ]}
               />
+              {notifications.length === 0 && <CardBody>Зарегистрированных квитанций пока нет.</CardBody>}
             </Card>
           ),
         },
-      ];
-
-  const safeTab = tabs.some((t) => t.value === tab) ? tab : tabs[0].value;
-
-  const downloadSummary = () => {
-    const payload = JSON.stringify(
-      { generated_at_omst: "16.12.2026 09:42 OMST", autoCloseBlocked, nckciReceipt, cohorts_ou015: { t0: 26, w2: 91 } },
-      null,
-      2
-    );
-    const blob = new Blob([payload], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "cybershield55_summary_no_pii.json";
-    a.click();
-  };
-
-  return (
-    <>
-      <PageHeader
-        title={isOrgAdmin ? "Отчет 2FA по ОУ-015" : "Сводный центр аналитики региона (без ПДн)"}
-        actions={
-          <Button variant="primary" onClick={downloadSummary}>
-            <Download size={15} />
-            <span>Экспорт сводки (JSON без ПДн)</span>
-          </Button>
-        }
-      />
-
-      {autoCloseBlocked && !isOrgAdmin && (
-        <AlertBanner
-          action={
-            <Button size="sm" variant="secondary" onClick={() => setTab("audit")}>
-              Перейти к аудиту ИИ
-            </Button>
-          }
-        >
-          АВТОЗАКРЫТИЕ СТОП: зафиксирован 1 критический пропуск в выборке event_review (синхронизировано с AI-SOC).
-        </AlertBanner>
-      )}
-
-      <Tabs value={safeTab} onValueChange={setTab} items={tabs} />
+      ]} />
     </>
   );
 };

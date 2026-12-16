@@ -1,102 +1,88 @@
 import React, { useState } from "react";
-import { Badge, Button, Card, CardHeader, DataTable, PageHeader, StatusStrip } from "../design-system";
+import { Badge, Button, Card, CardBody, CardHeader, DataTable, OperationalStrip, PageHeader, StatusStrip } from "../design-system";
 import { useAppStore } from "../store/appStore";
 
-interface StudentScore {
-  id: string;
-  name: string;
-  score: number;
-  status: string;
-  artifact: string;
-}
+const TRAINEES = [
+  { id: "С-027", score: 5, points: [2, 2, 1], rechecked: true },
+  { id: "С-019", score: 6, points: [2, 2, 2], rechecked: false },
+  { id: "С-031", score: 4, points: [1, 2, 1], rechecked: false },
+];
 
-const STUDENTS: StudentScore[] = [
-  { id: "С-027", name: "С-027 · Петров А.", score: 5, status: "К зачету", artifact: "И-1049 + КП-031" },
-  { id: "С-019", name: "С-019 · Иванова М.", score: 6, status: "Выгружено", artifact: "И-1038 + Смена N1" },
-  { id: "С-031", name: "С-031 · Орлов Д.", score: 4, status: "Пересдача", artifact: "Порог < 5" },
+const CRITERIA = [
+  "Разбор инцидента без подсказок ИИ",
+  "Проверка изоляции данных и требований 152-ФЗ",
+  "Полнота отчета и обоснование исправления",
 ];
 
 export const AssessmentsPage: React.FC = () => {
   const { role, scosExported, exportScos } = useAppStore();
-  const [selected, setSelected] = useState("С-027");
+  const [selected, setSelected] = useState(TRAINEES[0]);
 
-  const active = STUDENTS.find((s) => s.id === selected) ?? STUDENTS[0];
+  if (role !== "curator" && role !== "l2") return null;
+
+  const isExported = (id: string) => id === "С-019" || (id === "С-027" && scosExported);
+  const canExport = role === "curator" && selected.score >= 5 && selected.rechecked && !isExported(selected.id);
+  const rubric = CRITERIA.map((criterion, index) => ({ criterion, points: selected.points[index] }));
 
   return (
     <>
       <PageHeader
-        title="Аттестация стажеров без ИИ (blind_no_ai)"
-        meta={
-          <>
-            <Badge tone="ok">Слепая перепроверка L2-2 (20%): 5 / 6</Badge>
-            <Badge>Порог зачета: &gt;= 5 / 6</Badge>
-            {scosExported && <Badge tone="ok">Передано в ГИС СЦОС</Badge>}
-          </>
-        }
+        title="Аттестация и ГИС СЦОС"
         actions={
-          role === "methodist" ? (
-            <Button variant="primary" disabled={scosExported || active.score < 5} onClick={exportScos}>
-              {scosExported ? "Выгружено в ГИС СЦОС" : "Зачесть практику и выгрузить в СЦОС"}
-            </Button>
-          ) : undefined
+          <Button variant="primary" disabled={!canExport} onClick={canExport ? exportScos : undefined}>
+            Зачесть и выгрузить в ГИС СЦОС
+          </Button>
         }
       />
-
-      <div className="cs-soc-split">
-        <aside style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ fontWeight: 700, fontSize: 12, color: "var(--ink-secondary)" }}>СТУДЕНТЫ СМЕНЫ N2</div>
-          {STUDENTS.map((st) => (
-            <button
-              key={st.id}
-              type="button"
-              onClick={() => setSelected(st.id)}
+      <OperationalStrip tag="BLIND-NO-AI" tone="info">
+        ИИ-чат отключен для объективной проверки.
+      </OperationalStrip>
+      <div className="cs-split-master">
+        <aside aria-label="Стажеры смены N2" style={{ display: "grid", gap: 8 }}>
+          <strong>Стажеры смены N2</strong>
+          {TRAINEES.map((trainee) => (
+            <Button
+              key={trainee.id}
+              aria-pressed={selected.id === trainee.id}
+              onClick={() => setSelected(trainee)}
               style={{
-                textAlign: "left",
-                padding: 10,
-                borderRadius: "var(--radius-md)",
-                border: selected === st.id ? "2px solid var(--border-strong)" : "1px solid var(--border-subtle)",
-                background: selected === st.id ? "var(--bg-active-nav)" : "var(--bg-surface)",
-                color: "var(--ink-primary)",
-                cursor: "pointer",
+                justifyContent: "space-between",
+                background: selected.id === trainee.id ? "var(--bg-active-nav)" : undefined,
               }}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <strong>{st.name}</strong>
-                <Badge tone={st.score >= 5 ? "ok" : "crit"}>{st.score} / 6</Badge>
-              </div>
-              <div style={{ fontSize: 12, color: "var(--ink-secondary)", marginTop: 4 }}>{st.artifact}</div>
-            </button>
+              <strong>{trainee.id}</strong>
+              <span>{trainee.score}/6</span>
+              {isExported(trainee.id) && <Badge>Выгружено</Badge>}
+              {trainee.score < 5 && <Badge tone="warn">Пересдача</Badge>}
+            </Button>
           ))}
         </aside>
-
-        <section style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
           <Card>
-            <CardHeader title={`Карточка рубрики без ИИ · ${active.name}`} />
+            <CardHeader title={`Рубрика стажера ${selected.id}`} right={<strong>{selected.score}/6</strong>} />
             <DataTable
-              rowKey={(r) => r.k}
-              rows={[
-                { k: "1", c: "1. Разбор инцидента/уязвимости без подсказок ИИ", a: active.artifact, pts: active.score >= 5 ? "2 / 2" : "1 / 2", ok: active.score >= 5 },
-                { k: "2", c: "2. Проверка границ ПДн и 152-ФЗ на стенде", a: "Чек-лист изоляции ОУ", pts: "2 / 2", ok: true },
-                { k: "3", c: "3. Полнота отчета и описание патча Zero-to-Fix", a: "План У-004 + отзыв v1.2", pts: active.score === 6 ? "2 / 2" : "1 / 2", ok: active.score === 6 },
-              ]}
+              rows={rubric}
+              rowKey={(row) => row.criterion}
               columns={[
-                { key: "c", header: "Критерий оценки", render: (r) => r.c },
-                { key: "a", header: "Артефакт", render: (r) => r.a },
-                { key: "p", header: "Балл", render: (r) => <strong>{r.pts}</strong> },
-                { key: "s", header: "Вердикт", render: (r) => <Badge tone={r.ok ? "ok" : "warn"}>{r.ok ? "Зачет" : "Замечание"}</Badge> },
+                { key: "criterion", header: "Критерий", render: (row) => row.criterion },
+                { key: "score", header: "Балл", render: (row) => `${row.points}/2` },
+                {
+                  key: "verdict",
+                  header: "Вердикт",
+                  render: (row) => row.points === 2 ? "Выполнен" : <Badge tone="warn">Замечание</Badge>,
+                },
               ]}
             />
           </Card>
-
-          <StatusStrip
-            left={
-              <span>
-                <strong>Нагрузка L2:</strong> 16 / 20 мин в неделю на стажера
-              </span>
-            }
-            right={<Badge tone={active.score >= 5 ? "ok" : "crit"}>Итог: {active.score} / 6</Badge>}
-          />
-        </section>
+          <Card>
+            <CardHeader title="Слепая перепроверка L2-2 (выборка 20%)" />
+            <CardBody>
+              {selected.rechecked ? "L2-2 подтвердил оценку С-027: 5/6." : "Для выбранной работы результат L2-2 не указан."}
+              {" "}Порог зачета - 5/6.
+            </CardBody>
+          </Card>
+          <StatusStrip left={<span><strong>Бюджет L2:</strong> 16 из 20 мин в неделю на стажера</span>} />
+        </div>
       </div>
     </>
   );

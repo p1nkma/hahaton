@@ -1,93 +1,98 @@
 import React, { useState } from "react";
-import { Sparkles } from "lucide-react";
-import { Badge, Button, Card, CardBody, CardHeader, CodeBlock, PageHeader, SlideOverDrawer } from "../design-system";
+import { Badge, Button, Card, CardBody, CardHeader, PageHeader } from "../design-system";
+import { useAppStore } from "../store/appStore";
+
+const CASES = [
+  { id: "N1", title: "Токены API", description: "Проверка срока действия учебного токена." },
+  { id: "N2", title: "Права доступа", description: "Проверка доступа с учебной ролью." },
+  { id: "N3", title: "Заголовки запроса", description: "Проверка заголовков учебного API." },
+  { id: "N4", title: "SQLi и API", description: "Проверь ответ учебной формы входа с синтетическим именем пользователя." },
+  { id: "N5", title: "Фишинг и 2FA", description: "Распознавание фишинга и настройка второго фактора." },
+];
 
 export const JuniorLabPage: React.FC = () => {
-  const [tutorOpen, setTutorOpen] = useState(false);
-  const [payload, setPayload] = useState("ИБ-1' OR 1=1--");
-  const [output, setOutput] = useState("SQLite error near SELECT * FROM labs WHERE grp='ИБ-1' OR 1=1--'");
+  const { role, juniorProbeResult, runJuniorProbe } = useAppStore();
+  const [selected, setSelected] = useState(CASES[3]);
+  const [username, setUsername] = useState("guest");
+  const [lastRun, setLastRun] = useState<string | null>(null);
+  const sampleName = username.trim();
+  const validName = /^[\p{L}\p{N}_-]{1,40}$/u.test(sampleName);
 
-  const runProbe = () => {
-    if (payload.includes("?") || payload.includes("%s")) {
-      setOutput("FLAG{SAFE_PARAM_SQLI_FIXED} · Запрос параметризован, утечка устранена.");
-    } else {
-      setOutput(`SQLite error near SELECT * FROM labs WHERE grp='${payload}'`);
-    }
+  if (role !== "junior") return null;
+
+  const submitProbe = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (selected.id !== "N4" || !validName) return;
+    runJuniorProbe(sampleName);
+    setLastRun(new Intl.DateTimeFormat("ru-RU", {
+      timeZone: "Asia/Omsk",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    }).format(new Date()));
   };
 
   return (
     <>
-      <PageHeader
-        title="Учебный трек OmCTF Junior · Решено 3 из 5 кейсов"
-        meta={
-          <>
-            <Badge tone="ok">Синтетический стенд · Без реальных ОУ</Badge>
-            <Badge>Балл трека: 68 / 100</Badge>
-          </>
-        }
-        actions={
-          <>
-            <Button variant="secondary" onClick={() => setTutorOpen(true)}>
-              <Sparkles size={15} />
-              <span>ИИ-тьютор</span>
+      <PageHeader title="Тренажер OmCTF Junior" meta={<Badge>Изолированный учебный стенд</Badge>} />
+      <div className="cs-split-master">
+        <nav aria-label="Кейсы Junior" style={{ display: "grid", gap: 8 }}>
+          {CASES.map((item) => (
+            <Button
+              key={item.id}
+              aria-pressed={selected.id === item.id}
+              onClick={() => setSelected(item)}
+              style={{
+                justifyContent: "flex-start",
+                background: selected.id === item.id ? "var(--bg-active-nav)" : undefined,
+              }}
+            >
+              <strong>{item.id}</strong> {item.title}
             </Button>
-            <Button variant="primary" onClick={runProbe}>
-              Запустить запрос на стенде
-            </Button>
-          </>
-        }
-      />
-
-      <div className="cs-grid-3">
-        <Card>
-          <CardHeader title="Кейс N1-3 · База API" right={<Badge tone="ok">Решено</Badge>} />
-          <CardBody>Токены, права доступа и заголовки.</CardBody>
-        </Card>
-        <Card style={{ border: "2px solid var(--border-strong)" }}>
-          <CardHeader title="Кейс N4 · ИИ-бот и SQLi" right={<Badge tone="warn">Активен</Badge>} />
-          <CardBody>Поиск и закрытие инъекции в учебном боте.</CardBody>
-        </Card>
-        <Card>
-          <CardHeader title="Кейс N5 · Фишинг и 2FA" />
-          <CardBody>Откроется после сдачи кейса N4.</CardBody>
-        </Card>
+          ))}
+        </nav>
+        <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
+          <Card>
+            <CardHeader title={`Кейс ${selected.id}: ${selected.title}`} />
+            <CardBody>
+              <p style={{ marginTop: 0 }}>{selected.description}</p>
+              {selected.id === "N4" ? (
+                <form onSubmit={submitProbe} style={{ display: "grid", gap: 8, justifyItems: "start" }}>
+                  <label htmlFor="junior-lab-username">Учебное имя пользователя</label>
+                  <input
+                    id="junior-lab-username"
+                    name="juniorLabUsername"
+                    className="cs-input"
+                    autoComplete="off"
+                    aria-describedby="junior-lab-username-format"
+                    value={username}
+                    onChange={(event) => setUsername(event.target.value)}
+                    maxLength={40}
+                    required
+                  />
+                  <span id="junior-lab-username-format">До 40 символов: буквы, цифры, дефис и подчеркивание.</span>
+                  <Button type="submit" variant="primary" disabled={!validName}>Выполнить запрос к стенду</Button>
+                </form>
+              ) : (
+                <div>{selected.id === "N5" ? "Откроется после сдачи N4." : "Кейс пройден."}</div>
+              )}
+            </CardBody>
+          </Card>
+          {selected.id === "N4" && (
+            <Card>
+              <CardHeader title="Журнал изоляции запроса" right={<Badge>Локальная симуляция</Badge>} />
+              <CardBody>
+                <div>Контур Ю-004. Запрос обрабатывается локально, без сетевого доступа к ОУ.</div>
+                <div role="log" aria-label="Результат учебного запроса">
+                  {lastRun ? (
+                    <p><strong>{lastRun} OMST</strong> - {juniorProbeResult.split(" Подсказка:")[0]}</p>
+                  ) : <p>Ожидание запроса к стенду.</p>}
+                </div>
+              </CardBody>
+            </Card>
+          )}
+        </div>
       </div>
-
-      <Card>
-        <CardHeader title="Интерактивный эндпоинт /junior-api/v1/ask" right={<Badge tone="mono">контейнер #jr-44</Badge>} />
-        <CardBody style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <CodeBlock>{output}</CodeBlock>
-          <input
-            id="junior-sqli-payload"
-            name="payload"
-            aria-label="Тестовый ввод для стенда Junior"
-            className="cs-input"
-            value={payload}
-            onChange={(e) => setPayload(e.target.value)}
-            placeholder="Введите строку проверки или параметризованный шаблон..."
-          />
-        </CardBody>
-      </Card>
-
-      <SlideOverDrawer
-        open={tutorOpen}
-        onOpenChange={setTutorOpen}
-        title="ИИ-тьютор OmCTF Junior"
-        description="Сократические подсказки без выдачи готового флага."
-      >
-        <Card>
-          <CardHeader title="Подсказка 1" />
-          <CardBody>
-            Посмотри, почему кавычка сломала запрос: строка пользователя попала напрямую в текст SQL вместо параметра.
-          </CardBody>
-        </Card>
-        <Card>
-          <CardHeader title="Вопрос к проверке" />
-          <CardBody>
-            Какой плейсхолдер (<code>?</code> или <code>%s</code>) отделяет шаблон запроса от данных в драйвере БД?
-          </CardBody>
-        </Card>
-      </SlideOverDrawer>
     </>
   );
 };

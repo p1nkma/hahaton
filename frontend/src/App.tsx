@@ -1,6 +1,6 @@
 import React from "react";
 import { AppProvider, RBAC_ROLES, useAppStore } from "./store/appStore";
-import { AppShell } from "./templates/AppShell";
+import { WorkbenchShell } from "./templates/WorkbenchShell";
 import { SandboxPage } from "./pages/SandboxPage";
 import { ExchangePage } from "./pages/ExchangePage";
 import { AiSocPage } from "./pages/AiSocPage";
@@ -11,20 +11,21 @@ import { MspCabinetPage } from "./pages/MspCabinetPage";
 import { ReportsPage } from "./pages/ReportsPage";
 
 const CRUMBS: Record<string, string> = {
-  soc: "AI-SOC / Смена N2",
-  sandbox: "Полигон / П-028 · Расписание колледжа",
-  exchange: "Биржа / Каталог ручного пентеста",
-  junior: "Тренажер Junior / Кейс N4",
-  assessments: "Аттестация / Зачет без ИИ (ГИС СЦОС)",
-  portfolio: "Портфолио / С-027 / Согласия 152-ФЗ",
+  soc: "AI-SOC / Мониторинг и инциденты",
+  sandbox: "Полигон / Среда аудита и патчи",
+  exchange: "Биржа / Слоты ручного пентеста",
+  junior: "Тренажер Junior / Изолированный стенд",
+  assessments: "Аттестация / Группа и выгрузка в ГИС СЦОС",
+  portfolio: "Портфолио / Личный зачет и согласия 152-ФЗ",
   msp: "МСП / Витрина кандидатов и заказы NDA",
-  reports: "Центр отчетов / Сводка без ПДн",
+  reports: "Отчеты / Кибергигиена 2FA и аудит ИИ",
 };
 
 const PortalView: React.FC = () => {
   const { role, route } = useAppStore();
   const allowed = RBAC_ROLES[role].nav.map((n) => n.route);
   const safeRoute = allowed.includes(route) ? route : allowed[0];
+  const isWide = safeRoute === "sandbox" || safeRoute === "soc" || safeRoute === "junior";
 
   const renderPage = () => {
     switch (safeRoute) {
@@ -47,7 +48,11 @@ const PortalView: React.FC = () => {
     }
   };
 
-  return <AppShell crumbs={CRUMBS[safeRoute]}>{renderPage()}</AppShell>;
+  return (
+    <WorkbenchShell crumbs={CRUMBS[safeRoute]} wide={isWide}>
+      {renderPage()}
+    </WorkbenchShell>
+  );
 };
 
 export function App() {

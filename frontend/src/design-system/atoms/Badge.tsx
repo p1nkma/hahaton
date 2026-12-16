@@ -9,6 +9,7 @@ export interface BadgeProps {
 }
 
 export const Badge: React.FC<BadgeProps> = ({ tone = "neutral", children, title }) => {
+  const showDot = tone === "ok" || tone === "warn" || tone === "crit";
   const toneCls =
     tone === "ok"
       ? "cs-badge-ok"
@@ -21,7 +22,8 @@ export const Badge: React.FC<BadgeProps> = ({ tone = "neutral", children, title 
       : "";
   return (
     <span className={`cs-badge ${toneCls}`.trim()} title={title}>
-      {children}
+      {showDot && <span className="cs-badge-dot" aria-hidden />}
+      <span>{children}</span>
     </span>
   );
 };

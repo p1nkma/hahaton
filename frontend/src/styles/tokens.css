@@ -3,7 +3,7 @@
   --font-sans: "Golos Text", "Ubuntu Sans", "Lato", "Noto Sans", sans-serif;
   --font-mono: "JetBrains Mono", "DejaVu Sans Mono", monospace;
 
-  /* Figma UI Kit Radii & Concentric Geometry (R_outer = R_inner + pad) */
+  /* Figma UI Kit Concentric Radii & Layout Metrics */
   --radius-chip: 6px;
   --ui-atoms-little-button: 8px;
   --ui-atoms-middle-button: 8px;
@@ -12,107 +12,119 @@
   --radius-sm: var(--ui-atoms-little-button);
   --radius-md: 16px;
   --radius-modal: 18px;
-  --sidebar-w: 244px;
-  --topbar-h: 52px;
+  --sidebar-w: 224px;
+  --sidebar-collapsed-w: 58px;
+  --topbar-h: 44px;
+  --dock-w: 344px;
 
-  /* Figma System Colors (Light Default from xEo2daTwlRziP29ZgcTyHx) */
-  --bg-canvas: #f5f6fb;
+  /* Light Architectural Slate (single primary accent, low-chroma telemetry) */
+  --bg-canvas: #f4f6fa;
   --bg-surface: #ffffff;
-  --bg-rail: #ffffff;
-  --bg-strip: #f0f2f5;
-  --bg-code: #f9fafb;
-  --bg-hover: #f0f2f5;
-  --bg-active-nav: #e5eefc;
-  --active-nav-ink: #046ddb;
+  --bg-rail: #f8f9fc;
+  --bg-strip: #eef1f6;
+  --bg-code: #f6f8fb;
+  --bg-hover: #eaeef5;
+  --bg-active-nav: rgba(29, 108, 224, 0.09);
+  --active-nav-ink: #1558bd;
 
-  --ink-primary: #1f2023;
-  --ink-secondary: #5a616c;
-  --ink-muted: #9299a5;
+  --ink-primary: #181c24;
+  --ink-secondary: #4e5768;
+  --ink-muted: #626d80;
 
-  --border-subtle: #e9ebef;
-  --border-medium: #d2d6dc;
-  --border-strong: #b7beca;
+  --border-subtle: #e4e8f0;
+  --border-medium: #cfd6e3;
+  --border-strong: #adb7c9;
 
-  /* Base button (Main & Secondary) */
-  --cta-bg: #127be9;
-  --cta-hover: #046ddb;
-  --cta-active: #005ac8;
+  /* Single Primary Accent (Cobalt) */
+  --cta-bg: #1d6ce0;
+  --cta-hover: #1558bd;
+  --cta-active: #11479a;
   --cta-ink: #ffffff;
 
-  --sec-bg: #e9ebef;
-  --sec-hover: #dbe0e7;
-  --sec-ink: #1f2023;
+  --sec-bg: #eaeef5;
+  --sec-hover: #dde3ee;
+  --sec-ink: #181c24;
 
-  /* Segmented Tabbar (Case 8 · #2A2D34 -> #FFFFFF active) */
-  --tab-track-bg: #2a2d34;
-  --tab-track-ink: #d2d6dc;
-  --tab-active-bg: #ffffff;
-  --tab-active-ink: #1f2023;
+  /* Hairline Workbench Tabs */
+  --tab-track-bg: transparent;
+  --tab-track-border: #e4e8f0;
+  --tab-track-ink: #525b6c;
+  --tab-active-bg: transparent;
+  --tab-active-ink: #181c24;
+  --tab-indicator: #1d6ce0;
 
-  /* Semantic tokens (System color + #A62639 action red) */
-  --ok-bg: #ecfdf5;
-  --ok-border: #10b981;
-  --ok-ink: #065f46;
+  /* Restrained Dot & Semantic Telemetry */
+  --ok-dot: #238662;
+  --ok-bg: rgba(35, 134, 98, 0.08);
+  --ok-border: rgba(35, 134, 98, 0.24);
+  --ok-ink: #176045;
 
-  --warn-bg: #fffbeb;
-  --warn-border: #d97706;
-  --warn-ink: #92400e;
+  --warn-dot: #c2781a;
+  --warn-bg: rgba(194, 120, 26, 0.08);
+  --warn-border: rgba(194, 120, 26, 0.25);
+  --warn-ink: #8a520d;
 
-  --crit-bg: #fdf2f4;
-  --crit-border: #a62639;
-  --crit-ink: #a62639;
+  --crit-dot: #b93245;
+  --crit-bg: rgba(185, 50, 69, 0.07);
+  --crit-border: rgba(185, 50, 69, 0.24);
+  --crit-ink: #992234;
 
-  /* Figma Shadows (xxsmall / xsmall / medium) */
-  --shadow-xxs: 0px 1px 2px 0px rgba(0, 0, 0, 0.05);
-  --shadow-xs: 0px 1px 3px 0px rgba(0, 0, 0, 0.08), 0px 1px 2px 0px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0px 8px 16px -2px rgba(0, 0, 0, 0.08), 0px 2px 6px -1px rgba(0, 0, 0, 0.04);
+  /* Subtle Architectural Shadows */
+  --shadow-xxs: 0px 1px 2px 0px rgba(24, 28, 36, 0.04);
+  --shadow-xs: 0px 1px 3px 0px rgba(24, 28, 36, 0.06), 0px 1px 2px 0px rgba(24, 28, 36, 0.03);
+  --shadow-md: 0px 8px 18px -2px rgba(24, 28, 36, 0.09), 0px 2px 6px -1px rgba(24, 28, 36, 0.04);
 
-  --overlay-scrim: rgba(17, 24, 39, 0.36);
+  --overlay-scrim: rgba(15, 17, 21, 0.36);
 }
 
 [data-theme="dark"] {
-  --bg-canvas: #111315;
-  --bg-surface: #1a1d21;
-  --bg-rail: #15171a;
-  --bg-strip: #22262b;
-  --bg-code: #141619;
-  --bg-hover: #22262b;
-  --bg-active-nav: #272c33;
-  --active-nav-ink: #60a5fa;
+  --bg-canvas: #0f1115;
+  --bg-surface: #171a20;
+  --bg-rail: #13161b;
+  --bg-strip: #1e222a;
+  --bg-code: #12151a;
+  --bg-hover: #222730;
+  --bg-active-nav: rgba(59, 130, 246, 0.14);
+  --active-nav-ink: #7bb0ff;
 
-  --ink-primary: #e6e8eb;
-  --ink-secondary: #a1a8b0;
-  --ink-muted: #7c848d;
+  --ink-primary: #e6e9ef;
+  --ink-secondary: #9aa3b2;
+  --ink-muted: #6c7585;
 
-  --border-subtle: #2b3038;
-  --border-medium: #343a42;
-  --border-strong: #464e59;
+  --border-subtle: #252a34;
+  --border-medium: #313845;
+  --border-strong: #465063;
 
-  --cta-bg: #127be9;
-  --cta-hover: #2589f2;
-  --cta-active: #046ddb;
+  --cta-bg: #2b77e5;
+  --cta-hover: #3d87f0;
+  --cta-active: #1d6ce0;
   --cta-ink: #ffffff;
 
-  --sec-bg: #22262b;
-  --sec-hover: #2c3138;
-  --sec-ink: #e6e8eb;
+  --sec-bg: #222730;
+  --sec-hover: #2b313c;
+  --sec-ink: #e6e9ef;
 
-  --tab-track-bg: #111315;
-  --tab-track-ink: #9ba1a6;
-  --tab-active-bg: #272c33;
+  --tab-track-bg: transparent;
+  --tab-track-border: #252a34;
+  --tab-track-ink: #9aa3b2;
+  --tab-active-bg: transparent;
   --tab-active-ink: #ffffff;
+  --tab-indicator: #4c93f7;
 
-  --ok-bg: rgba(16, 185, 129, 0.14);
-  --ok-border: #34d399;
-  --ok-ink: #6ee7b7;
+  --ok-dot: #46b88d;
+  --ok-bg: rgba(70, 184, 141, 0.11);
+  --ok-border: rgba(70, 184, 141, 0.28);
+  --ok-ink: #72cfab;
 
-  --warn-bg: rgba(245, 158, 11, 0.14);
-  --warn-border: #fbbf24;
-  --warn-ink: #fcd34d;
+  --warn-dot: #df9e42;
+  --warn-bg: rgba(223, 158, 66, 0.11);
+  --warn-border: rgba(223, 158, 66, 0.28);
+  --warn-ink: #ebc07c;
 
-  --crit-bg: rgba(166, 38, 57, 0.22);
-  --crit-border: #f87171;
-  --crit-ink: #fda4af;
+  --crit-dot: #e06374;
+  --crit-bg: rgba(224, 99, 116, 0.12);
+  --crit-border: rgba(224, 99, 116, 0.30);
+  --crit-ink: #ef929f;
 
   --shadow-xxs: none;
   --shadow-xs: none;

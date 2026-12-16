@@ -1,42 +1,17 @@
-import React, { useState } from "react";
-import { Badge, Button, Card, CardHeader, DataTable, ModalDialog, PageHeader, StatusStrip } from "../design-system";
-import { useAppStore } from "../store/appStore";
-
-interface ExchangeProject {
-  id: string;
-  name: string;
-  contour: string;
-  aiSummary: string;
-  slots: string;
-  canBook: boolean;
-}
-
-const PROJECTS: ExchangeProject[] = [
-  {
-    id: "П-028",
-    name: "П-028 · Расписание колледжа",
-    contour: "Веб + LLM",
-    aiSummary: "3 дефекта, diff #42",
-    slots: "1 слот · 24ч",
-    canBook: true,
-  },
-  {
-    id: "К-014",
-    name: "К-014 · Чат-бот аптеки (МСП)",
-    contour: "NDA (Код + API)",
-    aiSummary: "1 утечка промпта",
-    slots: "По допуску L2",
-    canBook: false,
-  },
-  {
-    id: "Ю-005",
-    name: "Ю-005 · Тренажер API",
-    contour: "Синтетика",
-    aiSummary: "ИИ-тьютор активен",
-    slots: "Без лимита",
-    canBook: false,
-  },
-];
+import React, { useMemo, useState } from "react";
+import {
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  DataTable,
+  ModalDialog,
+  OperationalStrip,
+  PageHeader,
+  StatusStrip,
+} from "../design-system";
+import { type ProjectItem, useAppStore } from "../store/appStore";
 
 const SCENARIOS = [
   "1. Верификация ИИ (PoC по diff #42)",
@@ -46,77 +21,325 @@ const SCENARIOS = [
 ];
 
 export const ExchangePage: React.FC = () => {
-  const { slotsUsed, bookedScenario, bookExchangeSlot } = useAppStore();
-  const [modalOpen, setModalOpen] = useState(false);
-  const [scenario, setScenario] = useState(SCENARIOS[1]);
-  const [env, setEnv] = useState<"browser" | "docker">("browser");
+  const {
+    role,
+    projects,
+    exchangeOpen,
+    setExchangeOpen,
+    exchangeBookings,
+    bookExchangeSlot,
+    removeExchangeSlot,
+    setActiveProjectId,
+    setRoute,
+  } = useAppStore();
+
   const [onlyAi, setOnlyAi] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [bookingProject, setBookingProject] = useState<ProjectItem | null>(null);
+  const [scenario, setScenario] = useState(SCENARIOS[1]);
+  const [env, setEnv] = useState<"Браузер" | "Docker">("Браузер");
+
+  const isL1 = role === "l1";
+  const isL2 = role === "l2";
+
+  const getAiAuditMeta = (p: ProjectItem) => {
+    const verMeta = p.versions.find((v) => v.ver === p.activeVer) ?? p.versions[p.versions.length - 1];
+    const activeFindings = p.activeVer === "v1.3" ? p.findingsV13 : p.findingsV12;
+    const openFindingsCount = activeFindings.filter((f) => f.status === "Открыто").length;
+    const findingsCount = verMeta ? verMeta.findingsCount : openFindingsCount;
+    const isCompleted = Boolean(verMeta && verMeta.runCode);
+    return { verMeta, findingsCount, isCompleted };
+  };
+
+  const filteredProjects = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return projects.filter((p) => {
+      const { isCompleted } = getAiAuditMeta(p);
+      if (onlyAi && !isCompleted) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        p.id.toLowerCase().includes(q) ||
+        p.name.toLowerCase().includes(q) ||
+        p.ownerLabel.toLowerCase().includes(q) ||
+        p.stack.toLowerCase().includes(q)
+      );
+    });
+  }, [projects, onlyAi, searchQuery]);
+
+  if (!isL1 && !isL2) {
+    return (
+      <OperationalStrip tag="RBAC 403" tone="crit">
+        Раздел «Биржа» доступен только ролям Стажер L1 и Наставник L2.
+      </OperationalStrip>
+    );
+  }
+
+  const openInSandbox = (projectId: string) => {
+    setActiveProjectId(projectId);
+    setRoute("sandbox");
+  };
+
+  const openBookingModal = (project: ProjectItem) => {
+    setBookingProject(project);
+    setScenario(SCENARIOS[1]);
+    setEnv("Браузер");
+  };
+
+  const slotsLimitReached = exchangeBookings.length >= 2;
 
   return (
     <>
       <PageHeader
-        title="Биржа ручного пентеста (Смена N2)"
+        title={isL2 ? "Модерация слотов ручного пентеста" : "Биржа ручного пентеста (Смена N2)"}
         meta={
-          <>
-            <Badge tone={slotsUsed >= 2 ? "crit" : "warn"}>Мои активные слоты: {slotsUsed} из 2</Badge>
-            <Badge>Бронь: 24ч · Передача по смене</Badge>
-            {bookedScenario && <Badge tone="ok">Взято: {bookedScenario}</Badge>}
-          </>
+          isL1 ? (
+            <>
+              <Badge tone={slotsLimitReached ? "crit" : "ok"}>
+                Мои активные слоты: {exchangeBookings.length} из 2
+              </Badge>
+              <Badge>Бронь: 24ч · Передача по смене</Badge>
+            </>
+          ) : (
+            <>
+              <Badge tone="mono">Смена N2 · Лимит &lt;= 2 слота на L1</Badge>
+              <Badge>Активных броней: {exchangeBookings.length}</Badge>
+            </>
+          )
         }
         actions={
-          <>
-            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13 }}>
-              <input id="only-ai-filter" name="onlyAi" type="checkbox" checked={onlyAi} onChange={(e) => setOnlyAi(e.target.checked)} />
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <label
+              htmlFor="ex-filter-ai"
+              style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, minHeight: 34, cursor: "pointer" }}
+            >
+              <input
+                id="ex-filter-ai"
+                name="exFilterAi"
+                type="checkbox"
+                checked={onlyAi}
+                onChange={(e) => setOnlyAi(e.target.checked)}
+              />
               <span>Только после ИИ-прогона</span>
             </label>
-            <Button variant="primary" disabled={slotsUsed >= 2} onClick={() => setModalOpen(true)}>
-              {slotsUsed >= 2 ? "Лимит слотов (2/2)" : "Взять П-028 в работу"}
-            </Button>
-          </>
+            <input
+              id="ex-search"
+              name="exSearch"
+              type="search"
+              className="cs-input"
+              style={{ width: 230 }}
+              placeholder="Поиск проекта или стека..."
+              aria-label="Поиск проектов на бирже"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
         }
       />
 
       <Card>
-        <CardHeader title="Доступные проекты (обезличенные сборки полигона)" />
-        <DataTable
-          rows={PROJECTS}
-          rowKey={(r) => r.id}
-          columns={[
-            { key: "name", header: "Проект", render: (r) => <strong>{r.name}</strong> },
-            { key: "contour", header: "Контур", render: (r) => r.contour },
-            { key: "ai", header: "Итог ИИ-агентов", render: (r) => r.aiSummary },
-            { key: "slots", header: "Слоты", render: (r) => r.slots },
-            {
-              key: "act",
-              header: "Действие",
-              render: (r) =>
-                r.canBook ? (
-                  <Button size="sm" variant="secondary" disabled={slotsUsed >= 2} onClick={() => setModalOpen(true)}>
-                    Выбрать сценарий
-                  </Button>
-                ) : (
-                  <Button size="sm" variant="ghost">
-                    {r.id === "К-014" ? "Запросить допуск" : "Открыть"}
+        <CardHeader
+          title="Проекты полигона (обезличенные сборки)"
+          right={<Badge tone="mono">Найдено: {filteredProjects.length}</Badge>}
+        />
+        {filteredProjects.length === 0 ? (
+          <CardBody style={{ color: "var(--ink-secondary)" }}>
+            Нет проектов, подходящих под условия фильтрации.
+          </CardBody>
+        ) : (
+          <DataTable
+            rows={filteredProjects}
+            rowKey={(p) => p.id}
+            columns={[
+              {
+                key: "name",
+                header: "Проект",
+                render: (p) => (
+                  <div>
+                    <div>
+                      <strong>{p.name}</strong>
+                    </div>
+                    <div style={{ fontSize: 11.5, color: "var(--ink-secondary)" }}>
+                      {p.ownerLabel} · {p.activeVer}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                key: "contour",
+                header: "Контур и стек",
+                render: (p) => (
+                  <span>
+                    {p.connectorMode} · {p.stack}
+                  </span>
+                ),
+              },
+              {
+                key: "ai",
+                header: "Итог ИИ-агентов",
+                render: (p) => {
+                  const { verMeta, findingsCount, isCompleted } = getAiAuditMeta(p);
+                  if (!isCompleted || !verMeta) {
+                    return <span style={{ color: "var(--ink-secondary)" }}>ИИ-аудит не завершен</span>;
+                  }
+                  return (
+                    <span>
+                      {verMeta.runCode} · дефектов: {findingsCount}
+                    </span>
+                  );
+                },
+              },
+              {
+                key: "availability",
+                header: "Допуск биржи",
+                render: (p) => {
+                  const isOpen = Boolean(exchangeOpen[p.id]);
+                  return (
+                    <Badge tone={isOpen ? "ok" : "warn"}>
+                      {isOpen ? "Открыт (24ч)" : "Ожидает допуска L2"}
+                    </Badge>
+                  );
+                },
+              },
+              {
+                key: "actions",
+                header: "Действие",
+                render: (p) => {
+                  const isOpen = Boolean(exchangeOpen[p.id]);
+                  return (
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      {isL1 && (
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          disabled={!isOpen || slotsLimitReached}
+                          title={
+                            !isOpen
+                              ? "Проект закрыт для самостоятельной брони - требуется допуск L2"
+                              : slotsLimitReached
+                              ? "Достигнут лимит 2 активных слота"
+                              : "Выбрать сценарий и занять слот на 24ч"
+                          }
+                          onClick={() => openBookingModal(p)}
+                        >
+                          Взять в работу
+                        </Button>
+                      )}
+                      {isL2 && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setExchangeOpen(p.id, !isOpen)}
+                        >
+                          {isOpen ? "Закрыть прием" : "Открыть биржу"}
+                        </Button>
+                      )}
+                      <Button size="sm" variant="ghost" onClick={() => openInSandbox(p.id)}>
+                        Открыть в Полигоне
+                      </Button>
+                    </div>
+                  );
+                },
+              },
+            ]}
+          />
+        )}
+      </Card>
+
+      <Card>
+        <CardHeader
+          title={isL2 ? "Активные брони смены (модерация L2)" : "Мои активные брони слотов"}
+        />
+        {exchangeBookings.length === 0 ? (
+          <CardBody style={{ color: "var(--ink-secondary)" }}>
+            Активных броней нет. Выберите открытый проект в таблице выше, чтобы занять слот на 24ч.
+          </CardBody>
+        ) : (
+          <DataTable
+            rows={exchangeBookings}
+            rowKey={(b) => b.id}
+            columns={[
+              {
+                key: "id",
+                header: "Слот",
+                render: (b) => <code>{b.id}</code>,
+              },
+              {
+                key: "project",
+                header: "Проект (переход в Полигон)",
+                render: (b) => (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    style={{
+                      paddingLeft: 4,
+                      paddingRight: 4,
+                      minHeight: 44,
+                      fontWeight: 600,
+                      textDecoration: "underline",
+                      textUnderlineOffset: 3,
+                      justifyContent: "flex-start",
+                    }}
+                    title="Открыть проект в Полигоне (/sandbox)"
+                    onClick={() => openInSandbox(b.projectId)}
+                  >
+                    {b.projectName}
                   </Button>
                 ),
-            },
-          ]}
-        />
+              },
+              {
+                key: "scenario",
+                header: "Сценарий и среда",
+                render: (b) => (
+                  <span>
+                    {b.scenario} · {b.env}
+                  </span>
+                ),
+              },
+              {
+                key: "owner",
+                header: "Исполнитель / TTL",
+                render: (b) => (
+                  <Badge tone="ok">
+                    {b.owner} · {b.ttlHours}ч
+                  </Badge>
+                ),
+              },
+              {
+                key: "slotControl",
+                header: "Управление",
+                render: (b) =>
+                  isL2 || (isL1 && b.owner === "С-027") ? (
+                    <Button size="sm" variant="ghost" onClick={() => removeExchangeSlot(b.id)}>
+                      Снять слот
+                    </Button>
+                  ) : null,
+              },
+            ]}
+          />
+        )}
       </Card>
 
       <StatusStrip
         left={
           <span>
-            <strong>Слот 1:</strong> П-024 · Сайт лицея (осталось 14ч 20м)
+            Правило смены: слот бронируется на 24ч и автоматически передается при пересменке (T04).
           </span>
         }
         right={<Badge>Лимит &lt;= 2 слота защищает от коллизии ревью</Badge>}
       />
 
       <ModalDialog
-        open={modalOpen}
-        onOpenChange={setModalOpen}
-        title="Взять проект П-028 в работу (слот 2 из 2)"
+        open={bookingProject !== null}
+        onOpenChange={(open) => {
+          if (!open) setBookingProject(null);
+        }}
+        title={
+          bookingProject
+            ? `Взять проект ${bookingProject.id} в работу (слот ${Math.min(exchangeBookings.length + 1, 2)} из 2)`
+            : "Взять проект в работу"
+        }
         description="Выберите 1 из 4 сценариев ручной проверки и изолированную среду запуска."
       >
         <div className="cs-grid-2">
@@ -124,6 +347,7 @@ export const ExchangePage: React.FC = () => {
             <button
               key={sc}
               type="button"
+              aria-pressed={scenario === sc}
               onClick={() => setScenario(sc)}
               className="cs-btn"
               style={{
@@ -141,24 +365,34 @@ export const ExchangePage: React.FC = () => {
           ))}
         </div>
 
-        <div style={{ display: "flex", gap: 8 }}>
-          <Button variant={env === "browser" ? "primary" : "secondary"} onClick={() => setEnv("browser")}>
-            Браузерный стенд
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <Button
+            variant={env === "Браузер" ? "primary" : "secondary"}
+            aria-pressed={env === "Браузер"}
+            onClick={() => setEnv("Браузер")}
+          >
+            Браузер
           </Button>
-          <Button variant={env === "docker" ? "primary" : "secondary"} onClick={() => setEnv("docker")}>
-            Docker-контейнер
+          <Button
+            variant={env === "Docker" ? "primary" : "secondary"}
+            aria-pressed={env === "Docker"}
+            onClick={() => setEnv("Docker")}
+          >
+            Docker
           </Button>
         </div>
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
-          <Button variant="secondary" onClick={() => setModalOpen(false)}>
+          <Button variant="secondary" onClick={() => setBookingProject(null)}>
             Отмена
           </Button>
           <Button
             variant="primary"
+            disabled={!bookingProject || slotsLimitReached}
             onClick={() => {
-              bookExchangeSlot(`${scenario} (${env === "browser" ? "Браузер" : "Docker"})`);
-              setModalOpen(false);
+              if (!bookingProject) return;
+              bookExchangeSlot(bookingProject.id, bookingProject.name, scenario, env);
+              setBookingProject(null);
             }}
           >
             Забронировать слот (24ч)
