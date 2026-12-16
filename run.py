@@ -4,6 +4,7 @@
 """
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -16,8 +17,8 @@ from backend.server import run_server
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Запуск платформы «КиберЩит-55»")
-    parser.add_argument("--host", default="127.0.0.1", help="IP-адрес привязки (по умолчанию 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=8080, help="HTTP-порт (по умолчанию 8080)")
+    parser.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"), help="IP-адрес привязки (по умолчанию 127.0.0.1)")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8080")), help="HTTP-порт (по умолчанию 8080 или PORT)")
     args = parser.parse_args()
     run_server(port=args.port, host=args.host)
 

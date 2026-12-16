@@ -429,8 +429,8 @@
             rep.examRubric.map(function (c, i) {
               return '<label class="consent-toggle" style="padding:6px 0;"><input type="checkbox" data-csact="toggle-rubric" data-rid="' + rep.id + '" data-idx="' + i + '" ' + (c.checked ? "checked" : "") + ' ' + (!isL2 ? "disabled" : "") + ' /><span>' + esc(c.label) + '</span></label>';
             }).join("") +
-            '<div class="status-note ' + (score >= 5 ? "ok" : "warn") + '">Оценка: ' + score + '/6 · Порог: 5/6' + (rep.l2_2Verified ? " · Сверка L2-2 подтверждена вторым экспертом" : " · Требуется сверка L2-2 от второго эксперта") + (rep.scosExported ? " · Выгружено (эмулятор СЦОС)" : "") + '</div>' +
-            (isL2 ? '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn-secondary" data-csact="verify-l2-2" data-rid="' + rep.id + '">Подтвердить сверку L2-2</button><button type="button" class="btn-primary" data-csact="export-scos" data-rid="' + rep.id + '" ' + (score >= 5 && rep.l2_2Verified ? "" : "disabled") + '>Экспорт в СЦОС (имитация)</button></div>' : '') +
+            '<div class="status-note ' + (score >= 5 ? "ok" : "warn") + '">Оценка: ' + score + '/6 · Порог: 5/6' + (rep.l2_2Verified ? " · Независимая проверка L2-2 подтверждена вторым экспертом" : " · Требуется независимая проверка L2-2 от второго эксперта") + (rep.scosExported ? " · Выгружено (эмулятор СЦОС)" : "") + '</div>' +
+            (isL2 ? '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn-secondary" data-csact="verify-l2-2" data-rid="' + rep.id + '">Подтвердить проверку L2-2</button><button type="button" class="btn-primary" data-csact="export-scos" data-rid="' + rep.id + '" ' + (score >= 5 && rep.l2_2Verified ? "" : "disabled") + '>Экспорт в СЦОС (имитация)</button></div>' : '') +
           '</div>'
         );
       }

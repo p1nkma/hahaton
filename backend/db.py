@@ -405,6 +405,12 @@ def init_schema(conn: sqlite3.Connection) -> None:
             response_body TEXT NOT NULL,
             created_at TEXT NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS app_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
         """
     )
 
@@ -650,6 +656,43 @@ def compute_company_ratings(conn: sqlite3.Connection, ref_date: Optional[dt.date
     companies = [dict(r) for r in conn.execute("SELECT * FROM it_companies WHERE status = 'Действует'").fetchall()]
     events = [dict(r) for r in conn.execute("SELECT * FROM events WHERE status = 'published' AND company_inn IS NOT NULL").fetchall()]
 
+    # Сквозное начисление показателя наставничества из контура «КиберЩит-55»
+    mentorship_by_org: Dict[str, int] = {}
+    mentorship_by_inn: Dict[str, int] = {}
+    proj_rows = conn.execute(
+        """
+        SELECT b.id, p.owner_org, b.build_status, b.passport_kind, u.company_inn
+        FROM cyber_builds b
+        JOIN cyber_projects p ON p.id = b.project_id
+        LEFT JOIN users u ON u.id = p.owner_user_id
+        WHERE p.kind = 'polygon'
+        """
+    ).fetchall()
+    rep_rows = conn.execute(
+        """
+        SELECT p.owner_org, u.company_inn, COUNT(r.id) AS cnt
+        FROM cyber_reports r
+        JOIN cyber_projects p ON p.id = r.project_id
+        LEFT JOIN users u ON u.id = p.owner_user_id
+        WHERE r.status = 'approved'
+        GROUP BY p.owner_org, u.company_inn
+        """
+    ).fetchall()
+    for pr in proj_rows:
+        pts = 2 if (pr["build_status"] == "passport_issued" and pr["passport_kind"] == "verified") else 0
+        if pts:
+            if pr["company_inn"]:
+                mentorship_by_inn[pr["company_inn"]] = mentorship_by_inn.get(pr["company_inn"], 0) + pts
+            if pr["owner_org"]:
+                mentorship_by_org[pr["owner_org"]] = mentorship_by_org.get(pr["owner_org"], 0) + pts
+    for rr in rep_rows:
+        pts = int(rr["cnt"] or 0)
+        if pts:
+            if rr["company_inn"]:
+                mentorship_by_inn[rr["company_inn"]] = mentorship_by_inn.get(rr["company_inn"], 0) + pts
+            if rr["owner_org"]:
+                mentorship_by_org[rr["owner_org"]] = mentorship_by_org.get(rr["owner_org"], 0) + pts
+
     events_by_inn: Dict[str, List[Dict[str, Any]]] = {}
     for ev in events:
         events_by_inn.setdefault(ev["company_inn"], []).append(ev)
@@ -699,8 +742,10 @@ def compute_company_ratings(conn: sqlite3.Connection, ref_date: Optional[dt.date
             except Exception:
                 tenure_years = 0.0
 
+        live_mentorship = int(c.get("cyber_mentorship") or 0) + mentorship_by_inn.get(c["inn"], mentorship_by_org.get(c["name"], 0))
         raw_items.append({
             **c,
+            "cyber_mentorship": live_mentorship,
             "total_events": total_events,
             "recent_year_events": recent_year_events,
             "total_days": total_days,
@@ -716,6 +761,7 @@ def compute_company_ratings(conn: sqlite3.Connection, ref_date: Optional[dt.date
     max_d12 = max([x["recent_year_days"] for x in raw_items] + [1])
     max_a = max([x["unique_audiences"] for x in raw_items] + [1])
     max_y = max([x["tenure_years"] for x in raw_items] + [1.0])
+    max_c = max([x["cyber_mentorship"] for x in raw_items] + [1])
 
     weight_sum = (
         max(0.0, float(weights.get("w_total_events", 0)))
@@ -734,7 +780,7 @@ def compute_company_ratings(conn: sqlite3.Connection, ref_date: Optional[dt.date
         n_d12 = item["recent_year_days"] / max_d12
         n_a = item["unique_audiences"] / max_a
         n_y = item["tenure_years"] / max_y
-        n_c = 1.0 if item.get("cyber_mentorship") else 0.0
+        n_c = item["cyber_mentorship"] / max_c
 
         weighted = (
             max(0.0, float(weights.get("w_total_events", 0))) * n_e

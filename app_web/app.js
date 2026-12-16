@@ -22,12 +22,14 @@
       month_period: "",
       participants: "",
       responsible_org: "",
+      company_inn: "",
       date_from: "",
       date_to: "",
       only_top10: false,
       timeline: "" // "" | active | past
     },
     didAutoScrollNearest: false,
+    aiNav: { open: false, audience: "Школьники", interest: "программирование и кибербезопасность", loading: false, result: null },
 
     companies: [],
     companiesTotal: 0,
@@ -35,6 +37,7 @@
     syncLogs: [],
     compFilters: { q: "", only_top10: false },
     adminUsers: [],
+    aiConfig: { configured: false, source: "none", key_hint: "", base_url: "https://polza.ai/api/v1", model: "openai/gpt-4o-mini" },
 
     modal: null,
     editingEvent: null,
@@ -95,6 +98,7 @@
     if (f.month_period) p.set("month_period", f.month_period);
     if (f.participants) p.set("participants", f.participants);
     if (f.responsible_org) p.set("responsible_org", f.responsible_org);
+    if (f.company_inn) p.set("company_inn", f.company_inn);
     if (f.date_from) p.set("date_from", f.date_from);
     if (f.date_to) p.set("date_to", f.date_to);
     if (f.only_top10) p.set("only_top10", "1");
@@ -120,8 +124,9 @@
 
   async function loadAdminUsers() {
     if (!state.user || state.user.role !== "admin") return;
-    var d = await api("/api/admin/users");
-    state.adminUsers = d.users || [];
+    var res = await Promise.all([api("/api/admin/users"), api("/api/admin/ai-config")]);
+    state.adminUsers = res[0].users || [];
+    state.aiConfig = res[1] || state.aiConfig;
   }
 
   async function loadCyber() {
@@ -360,13 +365,49 @@
       return '<option value="' + esc(m) + '" ' + (f.month_period === m ? "selected" : "") + '>' + esc(m) + '</option>';
     }).join("");
 
-    var actionsHtml = '<button type="button" class="btn-secondary" data-act="scroll-nearest">К ближайшему событию</button>';
+    var actionsHtml = '<button type="button" class="btn-secondary" data-act="toggle-ai-nav">AI-навигатор</button> <button type="button" class="btn-secondary" data-act="scroll-nearest">К ближайшему событию</button>';
     if (role === "partner") {
       actionsHtml += ' <button type="button" class="btn-secondary" data-act="open-import">' + IC.download + '<span>Импорт (CSV / API)</span></button>';
     }
     if (role === "moderator" || role === "admin") {
       actionsHtml += ' <button type="button" class="btn-primary" data-act="open-new-event">' + IC.plus + '<span>Добавить мероприятие</span></button>';
     }
+
+    var aiNavHtml = "";
+    if (state.aiNav.open) {
+      var resAi = state.aiNav.result;
+      aiNavHtml = (
+        '<section class="doc-sheet" style="max-width:none;margin-bottom:12px;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+            '<strong>AI-подбор траектории ИТ-образования (Омский регион)</strong>' +
+            '<span class="meta-text">' + (resAi ? (resAi.mode === "polza_ai" ? "Polza AI · " + esc(resAi.model) : "Локальный подборщик без ключа") : "Готово к подбору") + '</span>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">' +
+            '<div style="min-width:190px;flex:1;"><label class="field-label" for="aiNavAud">Ваш профиль</label><select id="aiNavAud" class="field-select" style="width:100%;"><option ' + (state.aiNav.audience === "Школьники" ? "selected" : "") + ' value="Школьники">Школьник</option><option ' + (state.aiNav.audience === "ПОО" ? "selected" : "") + ' value="ПОО">Студент колледжа (СПО/ПОО)</option><option ' + (state.aiNav.audience === "ООВО" ? "selected" : "") + ' value="ООВО">Студент вуза (ООВО)</option><option ' + (state.aiNav.audience === "Специалисты" ? "selected" : "") + ' value="Специалисты">ИТ/ИБ-специалист</option></select></div>' +
+            '<div style="min-width:260px;flex:2;"><label class="field-label" for="aiNavInt">Интересы и цель</label><input id="aiNavInt" class="field-input" style="width:100%;" value="' + esc(state.aiNav.interest) + '" placeholder="Python, веб-разработка, безопасность, ИИ..." /></div>' +
+            '<button type="button" class="btn-primary" data-act="run-ai-nav" ' + (state.aiNav.loading ? "disabled" : "") + '>' + (state.aiNav.loading ? "Подбор..." : "Подобрать") + '</button>' +
+          '</div>' +
+          (resAi ? (
+            '<div class="status-note ok" style="margin-top:8px;">' +
+              '<div>' + esc(resAi.summary) + '</div>' +
+              '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">' +
+                (resAi.recommended_events || []).map(function (re) {
+                  return '<button type="button" class="btn-secondary" style="height:28px;font-size:12px;" data-act="jump-ev-title" data-title="' + esc(re.title) + '">' + esc(re.date_range_text) + ' · ' + esc(re.title.slice(0, 48)) + '</button>';
+                }).join("") +
+              '</div>' +
+            '</div>'
+          ) : '') +
+        '</section>'
+      );
+    }
+
+    var audChips = [
+      { label: "Все группы", val: "" },
+      { label: "Школьники", val: "школь" },
+      { label: "Студенты СПО/ПОО", val: "поо" },
+      { label: "Студенты вузов", val: "вуз" },
+      { label: "Специалисты", val: "специал" }
+    ];
 
     return (
       '<div class="view-scroll">' +
@@ -386,10 +427,16 @@
             '<div class="filter-field"><label class="field-label" for="evFilterFrom">Дата с</label><input id="evFilterFrom" type="date" class="field-input" value="' + esc(f.date_from) + '" /></div>' +
             '<div class="filter-field"><label class="field-label" for="evFilterTo">Дата по</label><input id="evFilterTo" type="date" class="field-input" value="' + esc(f.date_to) + '" /></div>' +
             '<div class="filter-subrow">' +
-              '<div class="segmented-control" role="tablist">' +
-                '<button type="button" class="seg-opt ' + (f.timeline === "" ? "active" : "") + '" data-act="set-timeline" data-tl="">Все мероприятия</button>' +
-                '<button type="button" class="seg-opt ' + (f.timeline === "active" ? "active" : "") + '" data-act="set-timeline" data-tl="active">Текущие и предстоящие</button>' +
-                '<button type="button" class="seg-opt ' + (f.timeline === "past" ? "active" : "") + '" data-act="set-timeline" data-tl="past">Завершенные</button>' +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
+                '<div class="segmented-control" role="tablist">' +
+                  '<button type="button" class="seg-opt ' + (f.timeline === "" ? "active" : "") + '" data-act="set-timeline" data-tl="">Все мероприятия</button>' +
+                  '<button type="button" class="seg-opt ' + (f.timeline === "active" ? "active" : "") + '" data-act="set-timeline" data-tl="active">Текущие и предстоящие</button>' +
+                  '<button type="button" class="seg-opt ' + (f.timeline === "past" ? "active" : "") + '" data-act="set-timeline" data-tl="past">Завершенные</button>' +
+                '</div>' +
+                audChips.map(function (ch) {
+                  var activeAud = f.participants.toLowerCase() === ch.val;
+                  return '<button type="button" class="btn-secondary" style="height:28px;padding:0 9px;font-size:12px;' + (activeAud ? 'background:var(--ink-primary);color:#fff;border-color:var(--ink-primary);' : '') + '" data-act="quick-aud" data-aud="' + esc(ch.val) + '">' + esc(ch.label) + '</button>';
+                }).join("") +
               '</div>' +
               '<div style="display:flex;align-items:center;gap:14px;">' +
                 '<label class="consent-toggle"><input type="checkbox" id="evFilterTop10" ' + (f.only_top10 ? "checked" : "") + ' /><span>Только особо рекомендуемые (ТОП-10)</span></label>' +
@@ -397,6 +444,7 @@
               '</div>' +
             '</div>' +
           '</div>' +
+          aiNavHtml +
           '<div id="eventsTableWrap">' + buildEventsTableHtml(state.events, false) + '</div>' +
         '</div>' +
       '</div>'
@@ -427,8 +475,13 @@
               : '<span class="meta-text" style="font-weight:600;">#' + c.rank + '</span>') +
           '</td>' +
           '<td>' +
-            '<div style="font-weight:600;color:var(--ink-primary);">' + esc(c.name) + '</div>' +
-            '<div class="meta-text">ИНН: <code>' + esc(c.inn) + '</code> · ' + ogrnTxt + ' · Аккредитация от ' + esc(c.decision_date || "-") + (c.decision_number ? ' (' + esc(c.decision_number) + ')' : '') + '</div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              '<div style="font-weight:600;color:var(--ink-primary);">' + esc(c.name) + '</div>' +
+              (c.total_events || c.planned_events
+                ? '<button type="button" class="btn-link" data-act="company-events" data-inn="' + esc(c.inn) + '" data-org="' + esc(c.name) + '">Мероприятия (' + (c.total_events + c.planned_events) + ') →</button>'
+                : '') +
+            '</div>' +
+            '<div class="meta-text">ИНН: <code>' + esc(c.inn) + '</code> · ' + ogrnTxt + ' · Аккредитация от ' + esc(c.decision_date || "-") + (c.decision_number ? ' (' + esc(c.decision_number) + ')' : '') + (c.cyber_mentorship ? ' · Практика КиберЩит-55: ' + c.cyber_mentorship : '') + '</div>' +
           '</td>' +
           '<td style="white-space:nowrap;"><strong>' + c.total_events + '</strong> <span class="meta-text">(за год: ' + c.recent_year_events + (c.planned_events ? ', план: ' + c.planned_events : '') + ')</span></td>' +
           '<td style="white-space:nowrap;"><strong>' + c.total_days + '</strong> <span class="meta-text">(за год: ' + c.recent_year_days + ')</span></td>' +
@@ -459,7 +512,7 @@
         '<details class="rating-details">' +
           '<summary>Как рассчитывается рейтинг</summary>' +
           '<div class="rating-details-body">' +
-            '<div>1. Учитываются только фактически начатые к текущей дате (<strong>' + esc(state.today) + '</strong>) опубликованные мероприятия; будущие запланированные события баллов не добавляют.</div>' +
+            '<div>1. Учитываются только фактически начатые к текущей дате (<strong>' + esc(state.today) + '</strong>) опубликованные мероприятия; будущие запланированные события баллов не добавляют. На дату демонстрационного стенда текущие баллы отражают демонстрационную выборку Д-1..Д-13 (мероприятия официального плана Приложения 1 запланированы на 2027-2028 гг.).</div>' +
             '<div>2. Каждый из 6 показателей перед умножением на вес нормализуется к шкале <code>[0..1]</code> делением на максимум среди компаний региона, чтобы длительность в днях не перевешивала количество событий. Итоговый индекс приведен к шкале <code>0-100</code>.</div>' +
             '<div>3. Стаж аккредитации рассчитывается строго по дате решения об аккредитации организации.</div>' +
             '<div>4. Действующие веса: всего событий (' + (w.w_total_events || 0) + '), за последние 365 дней (' + (w.w_recent_year_events || 0) + '), дней всего (' + (w.w_total_days || 0) + '), дней за год (' + (w.w_recent_year_days || 0) + '), охваченных аудиторий (' + (w.w_unique_audiences || 0) + '), стаж аккредитации (' + (w.w_tenure_years || 0) + '). Первые 10 компаний выделяются как ТОП-10 региона.</div>' +
@@ -511,6 +564,16 @@
           '</div>' +
           '<div><button type="button" class="btn-primary" data-act="create-user">Создать пользователя</button></div>' +
           '<table class="data-table"><thead><tr><th>Логин</th><th>ФИО</th><th>Роль</th><th>Организация</th><th>Создан</th></tr></thead><tbody>' + usersRows + '</tbody></table>' +
+        '</section>' +
+        '<section class="doc-sheet" style="max-width:none;">' +
+          '<h2 class="section-heading">Внешний ИИ-ассистент Polza AI (опционально для живого демо)</h2>' +
+          '<div class="meta-text">Статус: <strong>' + (state.aiConfig.configured ? ('Подключен (' + esc(state.aiConfig.source) + ', ключ ' + esc(state.aiConfig.key_hint) + ')') : 'Не настроен (используется офлайн-эмулятор)') + '</strong>. В зачетном режиме <code>blind_no_ai</code> вызов ИИ заблокирован сервером (HTTP 403).</div>' +
+          '<div class="weights-grid">' +
+            '<div><label class="field-label" for="aiKeyInput">API-ключ Polza AI (не попадает в ZIP)</label><input id="aiKeyInput" type="password" class="field-input" style="width:100%;" placeholder="Введите новый ключ или оставьте пустым" /></div>' +
+            '<div><label class="field-label" for="aiModelInput">Модель</label><input id="aiModelInput" class="field-input" style="width:100%;" value="' + esc(state.aiConfig.model || "openai/gpt-4o-mini") + '" /></div>' +
+            '<div><label class="field-label" for="aiBaseUrlInput">Base URL</label><input id="aiBaseUrlInput" class="field-input" style="width:100%;" value="' + esc(state.aiConfig.base_url || "https://polza.ai/api/v1") + '" /></div>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn-primary" data-act="save-ai-cfg">Сохранить настройки Polza AI</button><button type="button" class="btn-secondary" data-act="clear-ai-cfg">Отключить ключ</button></div>' +
         '</section>' +
         '<section class="section-block">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;"><h2 class="section-heading">Журнал обновления реестра</h2><button type="button" class="btn-secondary" data-act="open-sync">' + IC.sync + '<span>Обновить реестр</span></button></div>' +
@@ -836,7 +899,8 @@
             toast("Решение сохранено в БД и передано наставнику L2.");
             state.view = "w3"; CS.activeReportId = "rep-exam-1049"; CS.w3Section = "doc";
           } else {
-            chat.messages.push({ id: "a-" + Date.now(), kind: "prose", author: "Локальный ассистент", time: "Сейчас", text: "Заметка зафиксирована. Для проверки сборок, стенда и отчетов используйте правую панель и вкладку «Отчеты и паспорта»." });
+            var aiRes = await api("/api/cyber/ai/assist", { method: "POST", body: JSON.stringify({ chat_id: chat.id, project_id: chat.projectId || "", prompt: txt }) });
+            chat.messages.push({ id: "a-" + Date.now(), kind: "prose", author: aiRes.mode === "polza_ai" ? ("Polza AI · " + aiRes.model) : "Локальный ассистент (эмулятор)", time: "Сейчас", text: aiRes.reply });
           }
         } else if (csa === "stop-op") { chat.opStage = null; }
         else if (csa === "w2-tab") { CS.w2Tab = csEl.getAttribute("data-tab"); }
@@ -963,8 +1027,37 @@
         await refreshAll(false);
         toast("Вы перешли в гостевой режим.");
       } else if (act === "reset-ev-filters") {
-        state.evFilters = { q: "", month_period: "", participants: "", responsible_org: "", date_from: "", date_to: "", only_top10: false, timeline: "" };
+        state.evFilters = { q: "", month_period: "", participants: "", responsible_org: "", company_inn: "", date_from: "", date_to: "", only_top10: false, timeline: "" };
         await loadEvents(); render();
+      } else if (act === "quick-aud") {
+        state.evFilters.participants = el.getAttribute("data-aud") || "";
+        await loadEvents(); render();
+      } else if (act === "company-events") {
+        state.evFilters = { q: "", month_period: "", participants: "", responsible_org: "", company_inn: el.getAttribute("data-inn") || "", date_from: "", date_to: "", only_top10: false, timeline: "" };
+        state.view = "calendar";
+        await loadEvents(); render();
+        toast("Фильтр по компании: " + (el.getAttribute("data-org") || ""));
+      } else if (act === "toggle-ai-nav") {
+        state.aiNav.open = !state.aiNav.open; render();
+      } else if (act === "run-ai-nav") {
+        var audEl = document.getElementById("aiNavAud");
+        var intEl = document.getElementById("aiNavInt");
+        state.aiNav.audience = audEl ? audEl.value : state.aiNav.audience;
+        state.aiNav.interest = intEl ? intEl.value : state.aiNav.interest;
+        state.aiNav.loading = true; render();
+        try {
+          state.aiNav.result = await api("/api/events/ai-recommend", { method: "POST", body: JSON.stringify({ audience: state.aiNav.audience, interest: state.aiNav.interest }) });
+        } finally { state.aiNav.loading = false; }
+        render();
+      } else if (act === "jump-ev-title") {
+        state.evFilters.q = el.getAttribute("data-title") || "";
+        await loadEvents(); render();
+      } else if (act === "save-ai-cfg") {
+        state.aiConfig = await api("/api/admin/ai-config", { method: "PUT", body: JSON.stringify({ api_key: document.getElementById("aiKeyInput").value, model: document.getElementById("aiModelInput").value, base_url: document.getElementById("aiBaseUrlInput").value }) });
+        render(); toast("Настройки Polza AI сохранены.");
+      } else if (act === "clear-ai-cfg") {
+        state.aiConfig = await api("/api/admin/ai-config", { method: "PUT", body: JSON.stringify({ clear: true }) });
+        render(); toast("Ключ Polza AI удален (включен локальный режим).");
       } else if (act === "open-new-event") {
         state.editingEvent = null; state.modal = "event_form"; render();
       } else if (act === "open-edit-event") {

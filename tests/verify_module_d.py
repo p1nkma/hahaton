@@ -270,6 +270,25 @@ def main():
     assert req("/api/cyber/reports/rep-exam-1049/action", "POST", {"action": "verify_l2_2"}, token=toks["admin"])[0] == 200
     assert req("/api/cyber/reports/rep-exam-1049/action", "POST", {"action": "export_scos"}, token=toks["moderator"])[0] == 200
 
+    # 10. Связка сервисов, demo-метка локального фида, сквозное наставничество и Polza AI / blind_no_ai
+    st_f, ev_comp = req("/api/events?company_inn=5504087176")
+    assert st_f == 200 and len(ev_comp["events"]) >= 3 and all(e["company_inn"] == "5504087176" for e in ev_comp["events"])
+    assert any(e["id"] == pending_ids[0] and e["is_demo"] == 1 for e in ev_comp["events"]), "Local events-feed import must remain is_demo=1"
+
+    sat_after = next(c for c in req("/api/companies")[1]["companies"] if c["inn"] == "5504087176")
+    assert sat_after["cyber_mentorship"] >= 2, f"Expected live cyber_mentorship >= 2 after verified passport, got {sat_after['cyber_mentorship']}"
+
+    st_rec, ai_rec = req("/api/events/ai-recommend", "POST", {"audience": "Школьники", "interest": "программирование"})
+    assert st_rec == 200 and ai_rec["mode"] in ("polza_ai", "local_matcher") and len(ai_rec["recommended_events"]) >= 1
+
+    assert req("/api/admin/ai-config", "GET", token=toks["intern"])[0] == 403
+    assert req("/api/admin/ai-config", "GET", token=toks["admin"])[0] == 200
+
+    # Серверная блокировка ИИ в зачетном режиме blind_no_ai
+    assert req("/api/cyber/ai/assist", "POST", {"chat_id": "chat-soc-1049", "project_id": "proj-ou15", "prompt": "Подскажи ответ"}, token=toks["intern"])[0] == 403
+    st_ai, ai_ok = req("/api/cyber/ai/assist", "POST", {"chat_id": "chat-portal-auth", "project_id": "proj-portal", "prompt": "Проверь заголовок JWT"}, token=toks["intern"])
+    assert st_ai == 200 and ai_ok["mode"] in ("polza_ai", "local_emulator") and bool(ai_ok["reply"])
+
     print("ALL SECURITY, VALIDATION & FUNCTIONAL ASSERTIONS PASSED!")
 
 

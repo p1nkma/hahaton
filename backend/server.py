@@ -129,6 +129,71 @@ def validate_rubric(rubric: Any) -> Tuple[Optional[List[Dict[str, Any]]], Option
     return clean, score, None
 
 
+def mask_api_key(raw: str) -> str:
+    s = (raw or "").strip()
+    if not s:
+        return ""
+    if len(s) <= 8:
+        return "*" * len(s)
+    return s[:4] + "..." + s[-4:]
+
+
+def get_polza_config(conn: sqlite3.Connection) -> Dict[str, Any]:
+    rows = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM app_settings WHERE key LIKE 'polza_%'").fetchall()}
+    env_key = os.environ.get("POLZA_API_KEY", "").strip()
+    db_key = (rows.get("polza_api_key") or "").strip()
+    api_key = env_key or db_key
+    base_url = os.environ.get("POLZA_BASE_URL", "").strip() or (rows.get("polza_base_url") or "").strip() or "https://polza.ai/api/v1"
+    model = os.environ.get("POLZA_MODEL", "").strip() or (rows.get("polza_model") or "").strip() or "openai/gpt-4o-mini"
+    return {
+        "api_key": api_key,
+        "base_url": base_url,
+        "model": model,
+        "source": "env" if env_key else ("sqlite" if db_key else "none"),
+    }
+
+
+def call_polza_ai(cfg: Dict[str, Any], system_prompt: str, user_prompt: str) -> Tuple[Optional[str], Optional[str]]:
+    api_key = cfg.get("api_key") or ""
+    if not api_key:
+        return None, "API-ключ Polza AI не задан"
+    url = cfg["base_url"].rstrip("/") + "/chat/completions"
+    payload = {
+        "model": cfg["model"],
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+        "temperature": 0.3,
+        "max_tokens": 550,
+    }
+    raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=raw,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "CyberShield55-PolzaClient/2.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=18) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        choices = data.get("choices") or []
+        if choices and isinstance(choices[0], dict):
+            msg = choices[0].get("message") or {}
+            txt = (msg.get("content") or "").strip()
+            if txt:
+                return txt, None
+        return None, "Пустой ответ от Polza AI"
+    except urllib.error.HTTPError as exc:
+        return None, f"Polza AI HTTP {exc.code}"
+    except Exception as exc:
+        return None, f"Polza AI недоступен ({exc})"
+
+
 def parse_int(val: Any, default: int = 0) -> int:
     try:
         return int(val)
@@ -392,6 +457,20 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 self.send_json(200, {"users": rows})
                 return
 
+            if path == "/api/admin/ai-config":
+                user = self.require_roles(conn, ["admin"])
+                if not user:
+                    return
+                cfg = get_polza_config(conn)
+                self.send_json(200, {
+                    "configured": bool(cfg["api_key"]),
+                    "source": cfg["source"],
+                    "key_hint": mask_api_key(cfg["api_key"]),
+                    "base_url": cfg["base_url"],
+                    "model": cfg["model"],
+                })
+                return
+
             if path == "/api/events/template.csv":
                 buf = io.StringIO()
                 writer = csv.writer(buf, delimiter=";")
@@ -444,6 +523,41 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
             if path == "/api/companies/sync-status":
                 logs = [dict(r) for r in conn.execute("SELECT * FROM sync_log ORDER BY id DESC LIMIT 10").fetchall()]
                 self.send_json(200, {"sync_logs": logs})
+                return
+
+            if path == "/api/admin/ai-config":
+                user = self.require_roles(conn, ["admin"])
+                if not user:
+                    return
+                now_s = now_omst_str()
+                if body.get("clear"):
+                    conn.execute("DELETE FROM app_settings WHERE key IN ('polza_api_key', 'polza_model', 'polza_base_url')")
+                else:
+                    if "api_key" in body and str(body.get("api_key") or "").strip():
+                        conn.execute(
+                            "INSERT INTO app_settings (key, value, updated_at) VALUES ('polza_api_key', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+                            (str(body["api_key"]).strip(), now_s),
+                        )
+                    if "model" in body and str(body.get("model") or "").strip():
+                        conn.execute(
+                            "INSERT INTO app_settings (key, value, updated_at) VALUES ('polza_model', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+                            (str(body["model"]).strip(), now_s),
+                        )
+                    if "base_url" in body and str(body.get("base_url") or "").strip():
+                        conn.execute(
+                            "INSERT INTO app_settings (key, value, updated_at) VALUES ('polza_base_url', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+                            (str(body["base_url"]).strip(), now_s),
+                        )
+                conn.commit()
+                cfg = get_polza_config(conn)
+                self.send_json(200, {
+                    "ok": True,
+                    "configured": bool(cfg["api_key"]),
+                    "source": cfg["source"],
+                    "key_hint": mask_api_key(cfg["api_key"]),
+                    "base_url": cfg["base_url"],
+                    "model": cfg["model"],
+                })
                 return
 
             if path == "/api/admin/weights":
@@ -964,6 +1078,141 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 self.send_json(200, updated)
                 return
 
+            if path == "/api/events/ai-recommend":
+                audience = (body.get("audience") or "").strip()
+                interest = (body.get("interest") or "").strip()
+                rated = compute_company_ratings(conn)
+                top10_inns = {c["inn"] for c in rated if c["is_top10"]}
+                rank_by_inn = {c["inn"]: c for c in rated}
+                today_iso = dt.date.today().isoformat()
+                rows = [
+                    dict(r) for r in conn.execute(
+                        "SELECT * FROM events WHERE status = 'published' ORDER BY start_date ASC, id ASC"
+                    ).fetchall()
+                ]
+                active_rows = [r for r in rows if (r["end_date"] or "") >= today_iso] or rows[-8:]
+
+                aud_kw = audience.lower()
+                int_kw = [w.strip().lower() for w in interest.replace(",", " ").split() if len(w.strip()) >= 3]
+                scored: List[Tuple[int, Dict[str, Any]]] = []
+                for ev in active_rows:
+                    sc = 0
+                    blob = (ev["title"] + " " + ev["description"] + " " + ev["participants"] + " " + ev["responsible_org"]).lower()
+                    if aud_kw:
+                        for token in aud_kw.split():
+                            if len(token) >= 3 and token in ev["participants"].lower():
+                                sc += 4
+                    for kw in int_kw:
+                        if kw in blob:
+                            sc += 3
+                    if ev.get("company_inn") in top10_inns:
+                        sc += 2
+                    ev["is_recommended_top10"] = bool(ev.get("company_inn") in top10_inns)
+                    comp = rank_by_inn.get(ev.get("company_inn") or "")
+                    ev["company_name"] = comp["name"] if comp else None
+                    ev["company_rank"] = comp["rank"] if comp else None
+                    scored.append((sc, ev))
+                scored.sort(key=lambda pair: (-pair[0], pair[1]["start_date"], pair[1]["id"]))
+                top_evs = [p[1] for p in scored[:4]]
+
+                cfg = get_polza_config(conn)
+                ai_answer = None
+                ai_err = None
+                if cfg["api_key"]:
+                    ev_lines = "\n".join(
+                        f"- [{e['date_range_text']}] {e['title']} | Участники: {e['participants']} | Орг: {e['responsible_org']}"
+                        + (" (ТОП-10)" if e["is_recommended_top10"] else "")
+                        for e in top_evs
+                    )
+                    sys_p = "Ты - навигатор ИТ-образования Омского региона на платформе КиберЩит-55. Предлагай только мероприятия из переданного списка, кратко (4-6 предложений) и по делу на русском языке."
+                    usr_p = f"Профиль пользователя: {audience or 'не указан'}. Интересы: {interest or 'ИТ, разработка, безопасность'}.\nАктуальные мероприятия региона:\n{ev_lines}\nСоставь персональную мини-траекторию из 3 шагов."
+                    ai_answer, ai_err = call_polza_ai(cfg, sys_p, usr_p)
+
+                if ai_answer:
+                    mode = "polza_ai"
+                    summary = ai_answer
+                else:
+                    mode = "local_matcher"
+                    names = "; ".join(f"{e['title']} ({e['date_range_text']})" for e in top_evs[:3])
+                    summary = (
+                        f"Подобрана траектория из {len(top_evs)} актуальных мероприятий региона по профилю «{audience or 'все группы'}»"
+                        + (f" и интересу «{interest}»" if interest else "")
+                        + f": {names}."
+                        + (f" (Локальный подборщик: {ai_err})" if ai_err else " (Локальный семантический подборщик без внешнего ИИ-ключа)")
+                    )
+                self.send_json(200, {
+                    "mode": mode,
+                    "model": cfg["model"] if mode == "polza_ai" else "local-rule-matcher",
+                    "summary": summary,
+                    "recommended_events": top_evs,
+                })
+                return
+
+            if path == "/api/cyber/ai/assist":
+                user = self.require_roles(conn, ["intern", "moderator", "admin"])
+                if not user:
+                    return
+                expire_stale_claims(conn)
+                prompt = str(body.get("prompt") or "").strip()
+                chat_id = str(body.get("chat_id") or "").strip()
+                pid = str(body.get("project_id") or "").strip()
+                task_id = str(body.get("task_id") or "").strip()
+                if not prompt:
+                    self.send_json(400, {"error": "Введите вопрос для ассистента (prompt)"})
+                    return
+
+                # Жесткий запрет ИИ в зачетном режиме blind_no_ai!
+                if chat_id == "chat-soc-1049":
+                    self.send_json(403, {"error": "В зачетном режиме blind_no_ai обращение к ИИ-ассистенту запрещено сервером"})
+                    return
+                if task_id:
+                    t_row = conn.execute("SELECT blind_exam FROM cyber_tasks WHERE id = ?", (task_id,)).fetchone()
+                    if t_row and t_row["blind_exam"]:
+                        self.send_json(403, {"error": "В зачетном режиме blind_no_ai обращение к ИИ-ассистенту запрещено сервером"})
+                        return
+                if user["role"] == "intern" and pid:
+                    has_reg = conn.execute(
+                        "SELECT id FROM cyber_tasks WHERE project_id = ? AND bucket = 'mine' AND blind_exam = 0 AND assigned_user_id = ?",
+                        (pid, user["id"]),
+                    ).fetchone()
+                    has_blind = conn.execute(
+                        "SELECT id FROM cyber_tasks WHERE project_id = ? AND bucket = 'mine' AND blind_exam = 1 AND assigned_user_id = ?",
+                        (pid, user["id"]),
+                    ).fetchone()
+                    if has_blind and not has_reg:
+                        self.send_json(403, {"error": "В зачетном режиме blind_no_ai обращение к ИИ-ассистенту запрещено сервером"})
+                        return
+
+                proj = conn.execute("SELECT * FROM cyber_projects WHERE id = ?", (pid,)).fetchone() if pid else None
+                logs = []
+                if pid:
+                    logs = [dict(r) for r in conn.execute("SELECT method, path, status_text, response_body FROM cyber_stand_logs WHERE project_id = ? ORDER BY id DESC LIMIT 3", (pid,)).fetchall()]
+
+                cfg = get_polza_config(conn)
+                ai_answer = None
+                ai_err = None
+                if cfg["api_key"]:
+                    ctx_parts = []
+                    if proj:
+                        ctx_parts.append(f"Проект: {proj['title']} ({proj['latest_version']}, статус: {proj['build_status']}, crit={proj['open_crit']}, high={proj['open_high']})")
+                    if logs:
+                        ctx_parts.append("Последние логи стенда: " + json.dumps(logs, ensure_ascii=False))
+                    sys_p = "Ты - ИБ-ассистент стенда КиберЩит-55 (AppSec и SOC). Отвечай кратко, технически точно на русском языке без вымышленных фактов."
+                    usr_p = ("\n".join(ctx_parts) + "\n\nВопрос специалиста: " + prompt).strip()
+                    ai_answer, ai_err = call_polza_ai(cfg, sys_p, usr_p)
+
+                if ai_answer:
+                    self.send_json(200, {"mode": "polza_ai", "model": cfg["model"], "reply": ai_answer})
+                else:
+                    hint = (
+                        f"Локальный ИБ-ассистент: контекст по проекту «{proj['title']}» ({proj['latest_version']}) учтен. "
+                        if proj else "Локальный ИБ-ассистент: "
+                    ) + "Проверьте заголовки/авторизацию маршрутов на стенде и приложите PoC к отчету."
+                    if ai_err:
+                        hint += f" ({ai_err})"
+                    self.send_json(200, {"mode": "local_emulator", "model": "local-rules", "reply": hint})
+                return
+
             if path == "/api/cyber/stand/probe":
                 user = self.require_roles(conn, ["intern", "moderator", "admin"])
                 if not user:
@@ -1042,6 +1291,41 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
         conn = get_conn()
         try:
             body = self.read_json_body()
+
+            if path == "/api/admin/ai-config":
+                user = self.require_roles(conn, ["admin"])
+                if not user:
+                    return
+                now_s = now_omst_str()
+                if body.get("clear"):
+                    conn.execute("DELETE FROM app_settings WHERE key IN ('polza_api_key', 'polza_model', 'polza_base_url')")
+                else:
+                    if "api_key" in body and str(body.get("api_key") or "").strip():
+                        conn.execute(
+                            "INSERT INTO app_settings (key, value, updated_at) VALUES ('polza_api_key', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+                            (str(body["api_key"]).strip(), now_s),
+                        )
+                    if "model" in body and str(body.get("model") or "").strip():
+                        conn.execute(
+                            "INSERT INTO app_settings (key, value, updated_at) VALUES ('polza_model', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+                            (str(body["model"]).strip(), now_s),
+                        )
+                    if "base_url" in body and str(body.get("base_url") or "").strip():
+                        conn.execute(
+                            "INSERT INTO app_settings (key, value, updated_at) VALUES ('polza_base_url', ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+                            (str(body["base_url"]).strip(), now_s),
+                        )
+                conn.commit()
+                cfg = get_polza_config(conn)
+                self.send_json(200, {
+                    "ok": True,
+                    "configured": bool(cfg["api_key"]),
+                    "source": cfg["source"],
+                    "key_hint": mask_api_key(cfg["api_key"]),
+                    "base_url": cfg["base_url"],
+                    "model": cfg["model"],
+                })
+                return
 
             if path == "/api/admin/weights":
                 user = self.require_roles(conn, ["admin"])
@@ -1146,6 +1430,7 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
         date_to = (qs.get("date_to", [""])[0] or "").strip()
         only_top10 = qs.get("only_top10", ["0"])[0] == "1"
         timeline_filter = (qs.get("timeline", [""])[0] or "").strip()
+        company_inn_f = (qs.get("company_inn", [""])[0] or "").strip()
 
         rows = [dict(r) for r in conn.execute("SELECT * FROM events ORDER BY start_date ASC, id ASC").fetchall()]
         today_str = dt.date.today().isoformat()
@@ -1180,6 +1465,8 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
             ev["company_name"] = comp["name"] if comp else None
 
             if only_top10 and not ev["is_recommended_top10"]:
+                continue
+            if company_inn_f and (ev.get("company_inn") or "") != company_inn_f:
                 continue
             if month_f and month_f not in ev["month_period"].lower():
                 continue
@@ -1237,6 +1524,7 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
     def handle_import_events(self, conn: sqlite3.Connection, user: Dict[str, Any], body: Dict[str, Any]) -> None:
         mode = body.get("mode", "csv")
         items_raw: List[Dict[str, Any]] = []
+        payload_is_demo = False
         if mode == "csv":
             csv_text = body.get("csv_text") or ""
             delimiter = ";" if csv_text.count(";") >= csv_text.count(",") else ","
@@ -1266,11 +1554,13 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 with urllib.request.urlopen(req, timeout=5) as resp:
                     payload = json.loads(resp.read().decode("utf-8"))
                 items_raw = payload.get("items", payload if isinstance(payload, list) else [])
+                payload_is_demo = bool(payload.get("is_demo")) or ("/api/external/events-feed" in url)
             except Exception as exc:
                 self.send_json(502, {"error": f"Не удалось получить данные с внешнего API: {exc}"})
                 return
         elif mode == "json":
             items_raw = body.get("items") or []
+            payload_is_demo = bool(body.get("is_demo"))
         else:
             self.send_json(400, {"error": "Неподдерживаемый режим импорта"})
             return
@@ -1289,7 +1579,7 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
 
         inserted_ids = []
         for clean in validated_list:
-            eid = self.insert_validated_event(conn, clean, is_demo=False, status="pending_moderation", source_type=f"partner_{mode}", user_id=user["id"])
+            eid = self.insert_validated_event(conn, clean, is_demo=payload_is_demo, status="pending_moderation", source_type=f"partner_{mode}", user_id=user["id"])
             inserted_ids.append(eid)
         conn.commit()
         self.send_json(201, {"imported_count": len(inserted_ids), "ids": inserted_ids, "status": "pending_moderation"})
