@@ -1104,6 +1104,11 @@
         '</div>' +
       '</main>'
     );
+
+    if (chat.opStage) {
+      var ds = document.querySelector(".dialog-scroll");
+      if (ds) ds.scrollTop = ds.scrollHeight;
+    }
   }
 
   document.addEventListener("mousedown", function (e) {
