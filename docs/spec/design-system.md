@@ -1,28 +1,27 @@
-# Design System & Visual Contract - КиберЩит-55
+# Design System & Atomic Architecture - КиберЩит-55
 
-- **Users & Context**: операторы L1/L2, методисты ОмГТУ, администраторы ОУ, авторы проектов, партнеры МСП, школьники OmCTF Junior и руководство/MLOps. Интерфейс работает под частым переключением контекста и демонстрируется жюри в `Demo Role Switcher`.
-- **Personality (3 concrete words)**: Точный, Инженерный, Незагроможденный.
+## 1. Атомарная иерархия компонентов (`src/design-system/`)
+Система построена по методологии **Atomic Design** (как в UI-китах уровня `Figma Atomic UI`), чтобы переиспользовать единые примитивы на всех 10 экранах `Э1-Э7`:
 
-## Светлая основа + опциональный темный режим (решение для финального дизайна)
-После успеха макетов в отчете Модуля В (`01.03_final.pdf`) базовая тема веб-интерфейса унифицируется со светлой архитектурной схемой (чтобы живое приложение на защите выглядело как 1:1 оживший прототип из отчета!), при желании дополняясь чистым переключателем `Light / Graphite Dark` через CSS custom properties:
+| Уровень | Компоненты (`frontend/src/design-system/`) | Роль и библиотеки |
+|---|---|---|
+| **Tokens** | `styles/tokens.css` | CSS Custom Properties для `Light Architectural` (по умолчанию) и `Graphite Dark` (`[data-theme="dark"]`), сетка `8px`, радиусы `4px/6px`. |
+| **Atoms** | `Button`, `Badge`, `TagChip`, `Card`, `Input`, `CodeBlock`, `AlertBanner` | Строго 1 `variant="primary"` на экран, `tabular-nums` для всех счетчиков/таймеров, `lucide-react` иконки `15-16px`. |
+| **Molecules** | `PageHeader`, `DataTable`, `Tabs` (`@radix-ui/react-tabs`), `KpiTile`, `StatusStrip`, `FilterPills` | Единые таблицы без горизонтального скролла, доступные клавиатурные вкладки Radix. |
+| **Organisms** | `SidebarNav`, `Topbar`, `SlideOverDrawer` (`@radix-ui/react-dialog`), `ModalDialog` (`@radix-ui/react-dialog`), `IncidentQueue`, `PipelineStepper` | Строгая RBAC-фильтрация меню (`RBAC_ROLES`), фокус-ловушка + `Esc` в шторках и модалках. |
+| **Templates** | `AppShell`, `MasterDetailLayout`, `WorkbenchDrawerLayout` | Единый каркас портала: левая панель ролей + верхняя статусная полоса `OMST` + рабочая область. |
+| **Pages** | `SandboxPipelinePage (Э1)`, `SandboxPassportPage (Э2)`, `ExchangePage (Э3)`, `AiSocPage (Э4-А/Б)`, `JuniorLabPage (Э5-А)`, `AssessmentsPage (Э5-Б)`, `PortfolioPage (Э6-А)`, `MspCabinetPage (Э6-Б)`, `ReportsPage (Э7)` | Подключены к общему стору `useAppStore` (6 сквозных живых связей). |
 
-- **Primary Светлая тема (Default)**:
-  - Canvas: `#F8FAFC` / `#FFFFFF`
-  - Sidebar & Header Rail: `#F3F4F6` (`border-right: 1px solid #D1D5DB`)
-  - Surface Cards / Table Headers: `#FFFFFF` / `#E5E7EB`
-  - Borders: `#CBD5E1` (subtle), `#1F2937` (strong active controls / outer frame)
-  - Primary Ink / Secondary Ink: `#111827` / `#4B5563` (контраст > 7:1 WCAG AAA)
-  - Primary CTA Button: `#1F2937` фон / `#FFFFFF` текст (строго 1 на экран)
-- **Secondary Graphite Dark (Опциональный режим `[data-theme="dark"]`)**:
-  - Canvas `#111315` | Sidebar `#15171A` | Surface `#1A1D21` | Elevated `#22262B`
-  - Text `#E6E8EB` / `#9BA1A6` | Primary Button `#E6E8EB` bg / `#111315` text
-- **Semantic Badges (единые для обеих тем)**:
-  - Critical / Stop-Rule: `#DC2626` / `#FEF2F2` (текст `#991B1B`)
-  - Warning / Control / Pending: `#D97706` / `#FFFBEB` (текст `#92400E`)
-  - Success / Verified / Passport: `#059669` / `#ECFDF5` (текст `#065F46`)
+## 2. Типографика и палитра
+- **UI шрифт**: `Golos Text` (`font-variant-numeric: tabular-nums`, запасные системные `"Ubuntu Sans", "Lato", "Noto Sans", sans-serif`) - исключены шаблонные `Inter`/`Roboto`.
+- **Моноширинный шрифт**: `JetBrains Mono` (`SHA-256`, `И-1042`, `П-028`, `diff #42`, PoC `curl`, логи KUMA/Podman).
+- **Light Architectural (Default, паритет с `01.03_final.pdf`)**:
+  - `--bg-canvas: #f8fafc` | `--bg-surface: #ffffff` | `--bg-rail: #f3f4f6` | `--bg-strip: #e5e7eb`
+  - `--ink-primary: #111827` | `--ink-secondary: #4b5563` | `--border-strong: #1f2937` | `--cta-bg: #1f2937`
+- **Graphite Dark (`[data-theme="dark"]`)**:
+  - `--bg-canvas: #111315` | `--bg-surface: #1a1d21` | `--bg-rail: #15171a` | `--bg-strip: #22262b`
+  - `--ink-primary: #e6e8eb` | `--ink-secondary: #9ba1a6` | `--border-strong: #343a42` | `--cta-bg: #e6e8eb`
 
-## Typography & Layout Discipline
-- **Fonts**: `Inter` (UI, `font-variant-numeric: tabular-nums` для счетчиков, таймеров L2, оценок 0-6) + `JetBrains Mono` (`SHA-256`, ID `И-1042`, `П-028`, `diff #42`, логи KUMA/Podman).
-- **Spacing & Radii**: сетка `8px`; радиусы строго `4px-6px`; никаких теней-размытий и цветных градиентов.
-- **Secondary Disclosure Rule**: код патчей (`diff #42`), PoC, форма `НКЦКИ (187-ФЗ)`, выбор `4 сценариев` биржи и `ИИ-тьютор` открываются только в `Slide-over Drawer` (`380-460px`) или `Modal`, не перегружая основную таблицу.
-- **Responsive Targets**: чистый вид без горизонтального скролла при `1280x800` и `1440x900` (десктоп жюри) и корректная адаптация сайдбара/таблиц на `390px`.
+## 3. Выбор библиотеки иконок
+- Основная: **`lucide-react`** (четкий технический штрих `1.75px`, единая геометрия для щитов, терминалов, замков, предупреждений, диффов).
+- Допустимые альтернативы для расширения в Figma/Модуле Д: **`@tabler/icons-react`** (плотные таблицы и SOC-алерты) или **`@phosphor-icons/react`**.
