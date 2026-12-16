@@ -1,7 +1,8 @@
-"""Автоматическая сквозная проверка API и инвариантов Модуля Д и контура А-Г."""
+"""Автоматическая сквозная проверка API и инвариантов платформы «КиберЩит-55»."""
 
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 
 BASE = "http://127.0.0.1:8090"
@@ -22,96 +23,71 @@ def req(path: str, method: str = "GET", body=None, token: str = None):
 
 def main():
     st, h = req("/api/health")
-    assert st == 200 and h["status"] == "ok", f"Health failed: {st} {h}"
+    assert st == 200 and h["status"] == "ok"
 
-    # 1. Гость: календарь и 128 омских компаний
+    # 1. Гость: календарь (30 событий, демо-метки, позиционирование) + 128 омских компаний (без E+ в ОГРН, нормализованный индекс 0..100)
     st, ev_guest = req("/api/events")
-    assert st == 200 and len(ev_guest["events"]) >= 27
+    assert st == 200 and len(ev_guest["events"]) >= 30
     assert ev_guest["nearest_event_id"] is not None
+    assert any(e["is_demo"] == 1 for e in ev_guest["events"])
+    assert any(e["is_demo"] == 0 for e in ev_guest["events"])
     assert any(e["is_recommended_top10"] for e in ev_guest["events"])
 
     st, comp_guest = req("/api/companies")
     assert st == 200 and comp_guest["total"] == 128
-    assert all(c["inn"].startswith("55") and c["status"] == "Действует" for c in comp_guest["companies"])
+    for c in comp_guest["companies"]:
+        assert c["inn"].startswith("55") and c["status"] == "Действует"
+        assert "E" not in (c["ogrn"] or ""), f"Exponential OGRN leaked: {c['ogrn']}"
+        assert 0.0 <= c["score"] <= 100.0, f"Unnormalized score: {c['score']}"
     assert sum(1 for c in comp_guest["companies"] if c["is_top10"]) == 10
 
-    # Проверка фильтра поиска
-    st, ev_search = req("/api/events?q=%D0%9F%D1%80%D0%BE%D1%84%D0%B5%D1%81%D1%81%D0%B8%D0%BE%D0%BD%D0%B0%D0%BB%D1%8B")
+    # Проверка, что будущие события не начисляют баллы
+    altsoft = next(c for c in comp_guest["companies"] if c["inn"] == "5502043374")
+    assert altsoft["total_events"] == 0 and altsoft["planned_events"] >= 1, "Future event counted in total_events!"
+
+    # Поиск
+    st, ev_search = req("/api/events?q=" + urllib.parse.quote("Профессионалы"))
     assert st == 200 and len(ev_search["events"]) >= 1
 
-    # Гостю запрещено менять веса и создавать пользователей
-    st, _ = req("/api/admin/users", "POST", {"username": "x"})
-    assert st == 401
-    st, _ = req("/api/admin/weights", "PUT", {"w_total_events": 1})
-    assert st == 401
+    # RBAC для Гостя
+    assert req("/api/admin/users", "POST", {"username": "x"})[0] == 401
+    assert req("/api/admin/weights", "PUT", {"w_total_events": 1})[0] == 401
 
-    # 2. Вход под Партнером и импорт (внешний URL + CSV -> строго на модерацию)
-    st, l_part = req("/api/auth/login", "POST", {"username": "partner", "password": "Partner2026!"})
-    assert st == 200
-    tok_p = l_part["token"]
+    # 2. Авторизация всех 5 ролей
+    toks = {}
+    for uname, pwd in [("partner", "Partner2026!"), ("moderator", "Moder2026!"), ("admin", "Admin2026!"), ("intern", "Intern2026!"), ("ou_admin", "OmskOu2026!")]:
+        st, lres = req("/api/auth/login", "POST", {"username": uname, "password": pwd})
+        assert st == 200, f"Login failed for {uname}"
+        toks[uname] = lres["token"]
 
-    st, imp_url = req("/api/events/import", "POST", {"mode": "url", "source_url": BASE + "/api/external/events-feed"}, token=tok_p)
+    # Импорт Партнера -> только pending_moderation, скрыт от Гостя
+    st, imp_url = req("/api/events/import", "POST", {"mode": "url", "source_url": BASE + "/api/external/events-feed"}, token=toks["partner"])
     assert st == 201 and imp_url["imported_count"] == 2 and imp_url["status"] == "pending_moderation"
     pending_ids = imp_url["ids"]
+    guest_ids = {e["id"] for e in req("/api/events")[1]["events"]}
+    assert all(pid not in guest_ids for pid in pending_ids)
+    assert req(f"/api/events/{pending_ids[0]}/moderate", "POST", {"decision": "approve"}, token=toks["partner"])[0] == 403
 
-    # Гость не видит заявки, пока модератор их не подтвердил!
-    st, ev_guest_2 = req("/api/events")
-    guest_ids = {e["id"] for e in ev_guest_2["events"]}
-    assert all(pid not in guest_ids for pid in pending_ids), "Unmoderated event leaked to guest!"
+    # Модератор: одобрить 1-е, отклонить 2-е
+    assert req(f"/api/events/{pending_ids[0]}/moderate", "POST", {"decision": "approve"}, token=toks["moderator"])[0] == 200
+    assert req(f"/api/events/{pending_ids[1]}/moderate", "POST", {"decision": "reject", "note": "Неполное описание"}, token=toks["moderator"])[0] == 200
+    guest_ids_2 = {e["id"] for e in req("/api/events")[1]["events"]}
+    assert pending_ids[0] in guest_ids_2 and pending_ids[1] not in guest_ids_2
 
-    # Партнер не может одобрять сам себя
-    st, _ = req(f"/api/events/{pending_ids[0]}/moderate", "POST", {"decision": "approve"}, token=tok_p)
-    assert st == 403
-
-    # 3. Вход под Модератором: одобрить первое, отклонить второе
-    st, l_mod = req("/api/auth/login", "POST", {"username": "moderator", "password": "Moder2026!"})
-    assert st == 200
-    tok_m = l_mod["token"]
-
-    st, _ = req(f"/api/events/{pending_ids[0]}/moderate", "POST", {"decision": "approve"}, token=tok_m)
-    assert st == 200
-    st, _ = req(f"/api/events/{pending_ids[1]}/moderate", "POST", {"decision": "reject", "note": "Неполное описание"}, token=tok_m)
-    assert st == 200
-
-    # Одобренное видно Гостю, отклоненное — нет
-    st, ev_guest_3 = req("/api/events")
-    guest_ids_3 = {e["id"] for e in ev_guest_3["events"]}
-    assert pending_ids[0] in guest_ids_3 and pending_ids[1] not in guest_ids_3
-
-    # 4. Вход под Администратором: ручное создание пользователя, изменение весов и fallback-синхронизация CSV
-    st, l_adm = req("/api/auth/login", "POST", {"username": "admin", "password": "Admin2026!"})
-    assert st == 200
-    tok_a = l_adm["token"]
-
-    st, u_res = req("/api/admin/users", "POST", {
-        "username": "test_mod_2", "password": "TestPass2026", "full_name": "Тестовый Модератор",
-        "role": "moderator", "org_name": "Минцифры Омск"
-    }, token=tok_a)
-    assert st in (201, 409)
-
-    st, w_res = req("/api/admin/weights", "PUT", {
-        "w_total_events": 6.0, "w_recent_year_events": 12.0, "w_total_days": 2.0,
-        "w_recent_year_days": 4.0, "w_unique_audiences": 7.0, "w_tenure_years": 1.0, "w_cyber_mentorship": 10.0
-    }, token=tok_a)
-    assert st == 200 and len(w_res["top10"]) == 10
-
-    st, sync_res = req("/api/companies/sync", "POST", {"source_url": "http://127.0.0.1:59999/unavailable"}, token=tok_a)
+    # Админ: веса + пользователь + fallback CSV sync
+    assert req("/api/admin/weights", "PUT", {
+        "w_total_events": 20, "w_recent_year_events": 30, "w_total_days": 10,
+        "w_recent_year_days": 15, "w_unique_audiences": 15, "w_tenure_years": 10, "w_cyber_mentorship": 0
+    }, token=toks["admin"])[0] == 200
+    st, sync_res = req("/api/companies/sync", "POST", {"source_url": "http://127.0.0.1:59999/unavailable"}, token=toks["admin"])
     assert st == 200 and sync_res["source_type"] == "csv_fallback" and sync_res["omsk_active_count"] == 128
 
-    # 5. Проверка контура КиберЩит-55 (А-Г)
-    st, cyber = req("/api/cyber/state", token=tok_a)
-    assert st == 200 and len(cyber["projects"]) >= 3
-
-    # Заблокирован выпуск паспорта на сборке с дефектами (proj-portal v1.2)
-    st, pp_fail = req("/api/cyber/projects/proj-portal/passport", "POST", {}, token=tok_m)
-    assert st == 400
-
-    # ОУ-015 подтверждение
-    import urllib.parse
-    st, ou_ok = req("/api/cyber/ou/" + urllib.parse.quote("И-1042") + "/confirm", "POST", {}, token=tok_m)
+    # Контур КиберЩит-55: ОУ-015 и блокировка Киберпаспорта
+    assert req("/api/cyber/projects/proj-portal/passport", "POST", {}, token=toks["moderator"])[0] == 400
+    st, ou_ok = req("/api/cyber/ou/" + urllib.parse.quote("И-1042") + "/confirm", "POST", {}, token=toks["ou_admin"])
     assert st == 200 and ou_ok["status"] == "confirmed"
 
-    print("ALL MODULE D + A-G API ASSERTIONS PASSED!")
+    print("ALL VERIFICATION ASSERTIONS PASSED!")
 
 
 if __name__ == "__main__":

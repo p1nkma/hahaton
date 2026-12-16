@@ -294,7 +294,7 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 role = (body.get("role") or "").strip()
                 org = (body.get("org_name") or "").strip()
                 inn = (body.get("company_inn") or "").strip() or None
-                if not uname or len(pwd) < 4 or not fname or role not in ("admin", "moderator", "partner", "intern"):
+                if not uname or len(pwd) < 4 or not fname or role not in ("admin", "moderator", "partner", "intern", "org_admin"):
                     self.send_json(400, {"error": "Заполните логин, пароль (от 4 символов), ФИО и корректную роль"})
                     return
                 try:
@@ -436,7 +436,7 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 return
 
             if path.startswith("/api/cyber/ou/") and path.endswith("/confirm"):
-                user = self.require_roles(conn, ["intern", "moderator", "admin", "partner"])
+                user = self.require_roles(conn, ["intern", "moderator", "admin", "partner", "org_admin"])
                 if not user:
                     return
                 aid = unquote(path.split("/")[4])
@@ -482,13 +482,13 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                     WHERE id = 1
                     """,
                     (
-                        parse_float(body.get("w_total_events"), 5.0),
-                        parse_float(body.get("w_recent_year_events"), 10.0),
-                        parse_float(body.get("w_total_days"), 1.5),
-                        parse_float(body.get("w_recent_year_days"), 3.0),
-                        parse_float(body.get("w_unique_audiences"), 6.0),
-                        parse_float(body.get("w_tenure_years"), 0.8),
-                        parse_float(body.get("w_cyber_mentorship"), 8.0),
+                        parse_float(body.get("w_total_events"), 20.0),
+                        parse_float(body.get("w_recent_year_events"), 25.0),
+                        parse_float(body.get("w_total_days"), 10.0),
+                        parse_float(body.get("w_recent_year_days"), 15.0),
+                        parse_float(body.get("w_unique_audiences"), 20.0),
+                        parse_float(body.get("w_tenure_years"), 10.0),
+                        parse_float(body.get("w_cyber_mentorship"), 0.0),
                         now_omst_str(),
                         user["username"],
                     ),
@@ -592,13 +592,15 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
         date_to = (qs.get("date_to", [""])[0] or "").strip()
         only_top10 = qs.get("only_top10", ["0"])[0] == "1"
 
+        timeline_filter = (qs.get("timeline", [""])[0] or "").strip()
+
         rows = [dict(r) for r in conn.execute("SELECT * FROM events ORDER BY start_date ASC, id ASC").fetchall()]
         today_str = dt.date.today().isoformat()
 
         filtered: List[Dict[str, Any]] = []
         for ev in rows:
             # Правила видимости по ролям
-            if not user or user["role"] == "intern":
+            if not user or user["role"] in ("intern", "org_admin"):
                 if ev["status"] != "published":
                     continue
             elif user["role"] == "partner":
@@ -606,6 +608,18 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                     continue
 
             if status_f and ev["status"] != status_f:
+                continue
+
+            if ev["end_date"] < today_str:
+                ev["timeline_state"] = "past"
+            elif ev["start_date"] <= today_str <= ev["end_date"]:
+                ev["timeline_state"] = "current"
+            else:
+                ev["timeline_state"] = "upcoming"
+
+            if timeline_filter == "active" and ev["timeline_state"] == "past":
+                continue
+            if timeline_filter == "past" and ev["timeline_state"] != "past":
                 continue
 
             comp = rank_by_inn.get(ev["company_inn"]) if ev["company_inn"] else None
@@ -749,7 +763,7 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
                 return
             raw_bytes = CSV_REGISTRY_PATH.read_bytes()
             if not msg:
-                msg = "Актуализировано из приложенного федерального реестра (Приложение 2.csv)"
+                msg = "Актуализировано из локального реестра ИТ-организаций"
 
         total_lines = max(0, len(raw_bytes.splitlines()) - 1)
         companies = parse_registry_csv(raw_bytes)
@@ -757,17 +771,18 @@ class CyberShieldHandler(BaseHTTPRequestHandler):
         for c in companies:
             conn.execute(
                 """
-                INSERT INTO it_companies (inn, registry_id, ogrn, name, decision_date, decision_number, status, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO it_companies (inn, registry_id, ogrn, ogrn_truncated, name, decision_date, decision_number, status, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(inn) DO UPDATE SET
                     name = excluded.name,
                     ogrn = excluded.ogrn,
+                    ogrn_truncated = excluded.ogrn_truncated,
                     decision_date = excluded.decision_date,
                     decision_number = excluded.decision_number,
                     status = excluded.status,
                     updated_at = excluded.updated_at
                 """,
-                (c["inn"], c["registry_id"], c["ogrn"], c["name"], c["decision_date"], c["decision_number"], c["status"], now_s),
+                (c["inn"], c["registry_id"], c["ogrn"], c["ogrn_truncated"], c["name"], c["decision_date"], c["decision_number"], c["status"], now_s),
             )
         conn.execute(
             "INSERT INTO sync_log (source_type, source_url, total_scanned, omsk_active_count, message, synced_at) VALUES (?, ?, ?, ?, ?, ?)",

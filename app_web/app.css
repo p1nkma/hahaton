@@ -1648,22 +1648,47 @@ select:focus-visible,
   }
 }
 
-/* Классы Модуля Д (Календарь ИТ-мероприятий, Реестр ИТ-компаний, Рейтинг, Администрирование) */
-.filter-bar {
+/* Табличные и списочные экраны используют всю доступную ширину без зажатия */
+.view-container-wide {
+  width: 100%;
+  max-width: none;
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.filter-bar {
+  display: grid;
+  grid-template-columns: 2fr 1.1fr 1.1fr 1.1fr auto auto;
+  align-items: end;
   gap: 10px;
-  padding: 14px 16px;
+  padding: 12px 14px;
   border-radius: var(--radius-12);
   background: var(--surface-sheet);
   border: 1px solid var(--border-panel);
 }
 
+.filter-subrow {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+@media (max-width: 1120px) {
+  .filter-bar {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 .filter-field {
   display: flex;
   flex-direction: column;
-  min-width: 145px;
+  min-width: 0;
 }
 
 .event-row-nearest {
@@ -1671,7 +1696,22 @@ select:focus-visible,
 }
 
 .company-row-top10 {
-  background: rgba(85, 105, 125, 0.06);
+  background: rgba(85, 105, 125, 0.05);
+}
+
+.rank-top10 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--steel-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-top10-sub {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--steel-accent);
+  letter-spacing: 0.02em;
 }
 
 .tag-inline {
@@ -1681,19 +1721,28 @@ select:focus-visible,
   padding: 2px 8px;
   border-radius: var(--radius-4);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .tag-inline.top10 {
-  background: var(--metal-dark);
-  color: var(--cta-ink);
+  background: var(--steel-tint);
+  color: var(--steel-accent);
+  border: 1px solid rgba(85, 105, 125, 0.35);
+  font-weight: 600;
 }
 
 .tag-inline.nearest {
   background: var(--surface-sheet);
-  color: var(--steel-accent);
-  border: 1px solid rgba(85, 105, 125, 0.35);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-panel);
+  font-weight: 600;
+}
+
+.tag-inline.demo {
+  background: transparent;
+  color: var(--ink-muted);
+  border: 1px solid var(--border-hairline);
 }
 
 .tag-inline.pending {
@@ -1711,13 +1760,29 @@ select:focus-visible,
   color: var(--ok-ink);
 }
 
-.formula-bar {
-  padding: 12px 16px;
+.rating-details {
+  padding: 10px 14px;
   border-radius: var(--radius-8);
   background: var(--surface-topbar);
   border: 1px solid var(--border-hairline);
-  font-size: var(--text-meta);
+  font-size: var(--text-ui);
   color: var(--ink-secondary);
+}
+
+.rating-details > summary {
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--ink-primary);
+}
+
+.rating-details-body {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hairline);
+  font-size: var(--text-meta);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
 .weights-grid {
