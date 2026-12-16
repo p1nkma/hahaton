@@ -1,103 +1,74 @@
-/* Индивидуальная геометрическая иконография «КиберЩит-55» (строгая сетка 20x20, штрих 1.6px) */
+/* IBM Carbon Icons (@carbon/icons-react 11.93, Apache-2.0, сетка 32x32) */
 (function () {
-  function svg(inner, size) {
-    var s = size || 16;
-    return (
-      '<svg width="' + s + '" height="' + s + '" viewBox="0 0 20 20" fill="none" ' +
-      'xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:block;flex-shrink:0;">' +
-      inner + '</svg>'
-    );
+  var PATHS = {
+  "brand": "<path d=\"M14 16.59 11.41 14 10 15.41 14 19.41 22 11.41 20.59 10 14 16.59z\"/><path d=\"M16,30,9.8242,26.7071A10.9818,10.9818,0,0,1,4,17V4A2.0021,2.0021,0,0,1,6,2H26a2.0021,2.0021,0,0,1,2,2V17a10.9818,10.9818,0,0,1-5.8242,9.7071ZM6,4V17a8.9852,8.9852,0,0,0,4.7656,7.9423L16,27.7333l5.2344-2.791A8.9852,8.9852,0,0,0,26,17V4Z\"/>",
+  "search": "<path d=\"M29,27.5859l-7.5521-7.5521a11.0177,11.0177,0,1,0-1.4141,1.4141L27.5859,29ZM4,13a9,9,0,1,1,9,9A9.01,9.01,0,0,1,4,13Z\"/>",
+  "collapseLeft": "<path d=\"M28,4H4C2.9,4,2,4.9,2,6v20c0,1.1,0.9,2,2,2h24c1.1,0,2-0.9,2-2V6C30,4.9,29.1,4,28,4z M10,26H4V6h6V26z M28,15H17.8 l3.6-3.6L20,10l-6,6l6,6l1.4-1.4L17.8,17H28v9H12V6h16V15z\"/>",
+  "collapseRight": "<path d=\"M28,4H4C2.9,4,2,4.9,2,6v20c0,1.1,0.9,2,2,2h24c1.1,0,2-0.9,2-2V6C30,4.9,29.1,4,28,4z M10,26H4V6h6V26z M28,26H12v-9h10.2 l-3.6,3.6L20,22l6-6l-6-6l-1.4,1.4l3.6,3.6H12V6h16V26z\"/>",
+  "plus": "<path d=\"M17 15 17 8 15 8 15 15 8 15 8 17 15 17 15 24 17 24 17 17 24 17 24 15z\"/>",
+  "tasks": "<path d=\"M22 27.18 19.41 24.59 18 26 22 30 30 22 28.59 20.59 22 27.18z\"/><path d=\"M25,5H22V4a2.0058,2.0058,0,0,0-2-2H12a2.0058,2.0058,0,0,0-2,2V5H7A2.0058,2.0058,0,0,0,5,7V28a2.0058,2.0058,0,0,0,2,2h9V28H7V7h3v3H22V7h3V18h2V7A2.0058,2.0058,0,0,0,25,5ZM20,8H12V4h8Z\"/>",
+  "report": "<path d=\"M25.7,9.3l-7-7C18.5,2.1,18.3,2,18,2H8C6.9,2,6,2.9,6,4v24c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V10C26,9.7,25.9,9.5,25.7,9.3 z M18,4.4l5.6,5.6H18V4.4z M24,28H8V4h8v6c0,1.1,0.9,2,2,2h6V28z\"/><path d=\"M10 22H22V24H10z\"/><path d=\"M10 16H22V18H10z\"/>",
+  "folder": "<path d=\"M11.17,6l3.42,3.41.58.59H28V26H4V6h7.17m0-2H4A2,2,0,0,0,2,6V26a2,2,0,0,0,2,2H28a2,2,0,0,0,2-2V10a2,2,0,0,0-2-2H16L12.59,4.59A2,2,0,0,0,11.17,4Z\"/>",
+  "folderOpen": "<path d=\"M28,8H20.8284L17.4143,4.5859A2,2,0,0,0,16,4H4A2,2,0,0,0,2,6V26a2,2,0,0,0,2,2H28a2,2,0,0,0,2-2V10A2,2,0,0,0,28,8ZM8,26V14h8v6.17l-2.59-2.58L12,19l5,5,5-5-1.41-1.41L18,20.17V14a2.0025,2.0025,0,0,0-2-2H8a2.0025,2.0025,0,0,0-2,2V26H4V6H16l4,4h8v2H22v2h6V26Z\"/>",
+  "chat": "<path d=\"M17.74,30,16,29l4-7h6a2,2,0,0,0,2-2V8a2,2,0,0,0-2-2H6A2,2,0,0,0,4,8V20a2,2,0,0,0,2,2h9v2H6a4,4,0,0,1-4-4V8A4,4,0,0,1,6,4H26a4,4,0,0,1,4,4V20a4,4,0,0,1-4,4H21.16Z\"/><path d=\"M8 10H24V12H8z\"/><path d=\"M8 16H18V18H8z\"/>",
+  "signal": "<path d=\"M15 12H17V30H15z\"/><path d=\"M11.33,18.22a7,7,0,0,1,0-10.44l1.34,1.49a5,5,0,0,0,0,7.46Z\"/><path d=\"M20.67,18.22l-1.34-1.49a5,5,0,0,0,0-7.46l1.34-1.49a7,7,0,0,1,0,10.44Z\"/><path d=\"M8.4,21.8a11,11,0,0,1,0-17.6L9.6,5.8a9,9,0,0,0,0,14.4Z\"/><path d=\"M23.6,21.8l-1.2-1.6a9,9,0,0,0,0-14.4l1.2-1.6a11,11,0,0,1,0,17.6Z\"/>",
+  "logs": "<path d=\"M26,2H8A2,2,0,0,0,6,4V8H4v2H6v5H4v2H6v5H4v2H6v4a2,2,0,0,0,2,2H26a2,2,0,0,0,2-2V4A2,2,0,0,0,26,2Zm0,26H8V24h2V22H8V17h2V15H8V10h2V8H8V4H26Z\"/><path d=\"M14 8H22V10H14z\"/><path d=\"M14 15H22V17H14z\"/><path d=\"M14 22H22V24H14z\"/>",
+  "stand": "<path d=\"M26,4H6A2,2,0,0,0,4,6V26a2,2,0,0,0,2,2H26a2,2,0,0,0,2-2V6A2,2,0,0,0,26,4Zm0,2v4H6V6ZM6,26V12H26V26Z\" transform=\"translate(0 .01)\"/><path d=\"M10.76 16.18 13.58 19.01 10.76 21.84 12.17 23.25 16.41 19.01 12.17 14.77 10.76 16.18z\"/>",
+  "clip": "<path d=\"M28.1,18.9L13.1,3.9c-2.5-2.6-6.6-2.6-9.2-0.1S1.3,10.5,3.9,13c0,0,0.1,0.1,0.1,0.1L6.8,16l1.4-1.4l-2.9-2.9 C3.6,10,3.6,7.1,5.3,5.4s4.6-1.8,6.3-0.1c0,0,0,0,0.1,0.1l14.9,14.9c1.8,1.7,1.8,4.6,0.1,6.3c-1.7,1.8-4.6,1.8-6.3,0.1 c0,0,0,0-0.1-0.1l-7.4-7.4c-1-1-0.9-2.6,0-3.5c1-0.9,2.5-0.9,3.5,0l4.1,4.1l1.4-1.4c0,0-4.2-4.2-4.2-4.2c-1.8-1.7-4.6-1.6-6.3,0.2 c-1.6,1.7-1.6,4.4,0,6.2l7.5,7.5c2.5,2.6,6.6,2.6,9.2,0.1S30.7,21.5,28.1,18.9C28.1,19,28.1,18.9,28.1,18.9L28.1,18.9z\"/>",
+  "mic": "<path d=\"M23,14v3A7,7,0,0,1,9,17V14H7v3a9,9,0,0,0,8,8.94V28H11v2H21V28H17V25.94A9,9,0,0,0,25,17V14Z\"/><path d=\"M16,22a5,5,0,0,0,5-5V7A5,5,0,0,0,11,7V17A5,5,0,0,0,16,22ZM13,7a3,3,0,0,1,6,0V17a3,3,0,0,1-6,0Z\"/>",
+  "send": "<path d=\"M27.45,15.11l-22-11a1,1,0,0,0-1.08.12,1,1,0,0,0-.33,1L6.69,15H18v2H6.69L4,26.74A1,1,0,0,0,5,28a1,1,0,0,0,.45-.11l22-11a1,1,0,0,0,0-1.78Z\"/>",
+  "stop": "<path d=\"M16,2A14,14,0,1,0,30,16,14,14,0,0,0,16,2Zm6,18a2,2,0,0,1-2,2H12a2,2,0,0,1-2-2V12a2,2,0,0,1,2-2h8a2,2,0,0,1,2,2Z\"/>",
+  "expand": "<path d=\"M20 2 20 4 26.586 4 18 12.582 19.414 14 28 5.414 28 12 30 12 30 2 20 2z\"/><path d=\"M14 19.416 12.592 18 4 26.586 4 20 2 20 2 30 12 30 12 28 5.414 28 14 19.416z\"/>",
+  "shrink": "<path d=\"M4 18 4 20 10.586 20 2 28.582 3.414 30 12 21.414 12 28 14 28 14 18 4 18z\"/><path d=\"M30 3.416 28.592 2 20 10.586 20 4 18 4 18 14 28 14 28 12 21.414 12 30 3.416z\"/>",
+  "close": "<path d=\"M17.4141 16 24 9.4141 22.5859 8 16 14.5859 9.4143 8 8 9.4141 14.5859 16 8 22.5859 9.4143 24 16 17.4141 22.5859 24 24 22.5859 17.4141 16z\"/>",
+  "copy": "<path d=\"M28,10V28H10V10H28m0-2H10a2,2,0,0,0-2,2V28a2,2,0,0,0,2,2H28a2,2,0,0,0,2-2V10a2,2,0,0,0-2-2Z\"/><path d=\"M4,18H2V4A2,2,0,0,1,4,2H18V4H4Z\"/>",
+  "download": "<path d=\"M26,24v4H6V24H4v4H4a2,2,0,0,0,2,2H26a2,2,0,0,0,2-2h0V24Z\"/><path d=\"M26 14 24.59 12.59 17 20.17 17 2 15 2 15 20.17 7.41 12.59 6 14 16 24 26 14z\"/>",
+  "filter": "<path d=\"M18,28H14a2,2,0,0,1-2-2V18.41L4.59,11A2,2,0,0,1,4,9.59V6A2,2,0,0,1,6,4H26a2,2,0,0,1,2,2V9.59A2,2,0,0,1,27.41,11L20,18.41V26A2,2,0,0,1,18,28ZM6,6V9.59l8,8V26h4V17.59l8-8V6Z\"/>",
+  "chevronDown": "<path d=\"M16 22 6 12 7.4 10.6 16 19.2 24.6 10.6 26 12z\"/>",
+  "chevronRight": "<path d=\"M22 16 12 26 10.6 24.6 19.2 16 10.6 7.4 12 6z\"/>",
+  "user": "<path d=\"M16,4a5,5,0,1,1-5,5,5,5,0,0,1,5-5m0-2a7,7,0,1,0,7,7A7,7,0,0,0,16,2Z\"/><path d=\"M26,30H24V25a5,5,0,0,0-5-5H13a5,5,0,0,0-5,5v5H6V25a7,7,0,0,1,7-7h6a7,7,0,0,1,7,7Z\"/>",
+  "warn": "<path d=\"M16,2C8.3,2,2,8.3,2,16s6.3,14,14,14s14-6.3,14-14C30,8.3,23.7,2,16,2z M14.9,8h2.2v11h-2.2V8z M16,25 c-0.8,0-1.5-0.7-1.5-1.5S15.2,22,16,22c0.8,0,1.5,0.7,1.5,1.5S16.8,25,16,25z\"/>",
+  "ok": "<path d=\"M16,2A14,14,0,1,0,30,16,14,14,0,0,0,16,2ZM14,21.5908l-5-5L10.5906,15,14,18.4092,21.41,11l1.5957,1.5859Z\"/>",
+  "err": "<path d=\"M16,2A13.914,13.914,0,0,0,2,16,13.914,13.914,0,0,0,16,30,13.914,13.914,0,0,0,30,16,13.914,13.914,0,0,0,16,2Zm5.4449,21L9,10.5557,10.5557,9,23,21.4448Z\"/>",
+  "code": "<path d=\"M31 16 24 23 22.59 21.59 28.17 16 22.59 10.41 24 9 31 16z\"/><path d=\"M1 16 8 9 9.41 10.41 3.83 16 9.41 21.59 8 23 1 16z\"/><path d=\"M5.91 15H26.080000000000002V17H5.91z\" transform=\"rotate(-75 15.996 16)\"/>",
+  "settings": "<path d=\"M27,16.76c0-.25,0-.5,0-.76s0-.51,0-.77l1.92-1.68A2,2,0,0,0,29.3,11L26.94,7a2,2,0,0,0-1.73-1,2,2,0,0,0-.64.1l-2.43.82a11.35,11.35,0,0,0-1.31-.75l-.51-2.52a2,2,0,0,0-2-1.61H13.64a2,2,0,0,0-2,1.61l-.51,2.52a11.48,11.48,0,0,0-1.32.75L7.43,6.06A2,2,0,0,0,6.79,6,2,2,0,0,0,5.06,7L2.7,11a2,2,0,0,0,.41,2.51L5,15.24c0,.25,0,.5,0,.76s0,.51,0,.77L3.11,18.45A2,2,0,0,0,2.7,21L5.06,25a2,2,0,0,0,1.73,1,2,2,0,0,0,.64-.1l2.43-.82a11.35,11.35,0,0,0,1.31.75l.51,2.52a2,2,0,0,0,2,1.61h4.72a2,2,0,0,0,2-1.61l.51-2.52a11.48,11.48,0,0,0,1.32-.75l2.42.82a2,2,0,0,0,.64.1,2,2,0,0,0,1.73-1L29.3,21a2,2,0,0,0-.41-2.51ZM25.21,24l-3.43-1.16a8.86,8.86,0,0,1-2.71,1.57L18.36,28H13.64l-.71-3.55a9.36,9.36,0,0,1-2.7-1.57L6.79,24,4.43,20l2.72-2.4a8.9,8.9,0,0,1,0-3.13L4.43,12,6.79,8l3.43,1.16a8.86,8.86,0,0,1,2.71-1.57L13.64,4h4.72l.71,3.55a9.36,9.36,0,0,1,2.7,1.57L25.21,8,27.57,12l-2.72,2.4a8.9,8.9,0,0,1,0,3.13L27.57,20Z\"/><path d=\"M16,22a6,6,0,1,1,6-6A5.94,5.94,0,0,1,16,22Zm0-10a3.91,3.91,0,0,0-4,4,3.91,3.91,0,0,0,4,4,3.91,3.91,0,0,0,4-4A3.91,3.91,0,0,0,16,12Z\"/>"
+};
+  function icon(name, size) {
+    var sz = size || 16;
+    return '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 32 32" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:block;flex-shrink:0;">' + (PATHS[name] || '') + '</svg>';
   }
-
   window.CS_ICONS = {
-    brand: svg(
-      '<path d="M10 2.2L16.5 4.8V9.7C16.5 13.7 13.7 16.9 10 18C6.3 16.9 3.5 13.7 3.5 9.7V4.8L10 2.2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' +
-      '<path d="M7.2 10L9.2 12L13 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
-      18
-    ),
-    search: svg(
-      '<circle cx="9" cy="9" r="5.2" stroke="currentColor" stroke-width="1.6"/>' +
-      '<path d="M13 13L16.8 16.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
-    ),
-    collapseLeft: svg(
-      '<rect x="2.8" y="3.5" width="14.4" height="13" rx="2.5" stroke="currentColor" stroke-width="1.5"/>' +
-      '<path d="M7.5 3.8V16.2" stroke="currentColor" stroke-width="1.5"/>' +
-      '<path d="M13 8L10.8 10L13 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
-    ),
-    collapseRight: svg(
-      '<rect x="2.8" y="3.5" width="14.4" height="13" rx="2.5" stroke="currentColor" stroke-width="1.5"/>' +
-      '<path d="M7.5 3.8V16.2" stroke="currentColor" stroke-width="1.5"/>' +
-      '<path d="M11 8L13.2 10L11 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
-    ),
-    plus: svg(
-      '<path d="M10 4.2V15.8M4.2 10H15.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
-    ),
-    tasks: svg(
-      '<rect x="3.5" y="4" width="13" height="12.5" rx="2" stroke="currentColor" stroke-width="1.5"/>' +
-      '<path d="M7 8.5H13M7 12H11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
-    ),
-    report: svg(
-      '<path d="M5.2 3.2H11.8L15 6.4V16.8H5.2V3.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>' +
-      '<path d="M11.5 3.4V6.6H14.8" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>' +
-      '<path d="M7.6 10.2H12.4M7.6 13H10.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
-    ),
-    folder: svg(
-      '<path d="M3 5.5C3 4.7 3.7 4 4.5 4H8.2L9.8 5.6H15.5C16.3 5.6 17 6.3 17 7.1V14.5C17 15.3 16.3 16 15.5 16H4.5C3.7 16 3 15.3 3 14.5V5.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>'
-    ),
-    chat: svg(
-      '<path d="M4 5.2C4 4.3 4.7 3.6 5.6 3.6H14.4C15.3 3.6 16 4.3 16 5.2V11.8C16 12.7 15.3 13.4 14.4 13.4H8L4.8 16.2V13.4H5.6C4.7 13.4 4 12.7 4 11.8V5.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>'
-    ),
-    chevronDown: svg(
-      '<path d="M5.5 8L10 12.5L14.5 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
-      14
-    ),
-    chevronRight: svg(
-      '<path d="M8 5.5L12.5 10L8 14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
-      14
-    ),
-    plug: svg(
-      '<circle cx="10" cy="10" r="3.2" stroke="currentColor" stroke-width="1.5"/>' +
-      '<path d="M10 3.2V5.2M10 14.8V16.8M3.2 10H5.2M14.8 10H16.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
-      15
-    ),
-    logs: svg(
-      '<path d="M3.5 5.5H16.5M3.5 10H12.5M3.5 14.5H14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
-      15
-    ),
-    stand: svg(
-      '<rect x="3" y="4" width="14" height="12" rx="2.2" stroke="currentColor" stroke-width="1.5"/>' +
-      '<path d="M6.5 8.5L8.8 10.5L6.5 12.5M10.5 12.5H13.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
-      15
-    ),
-    clip: svg(
-      '<path d="M12.8 6.8L7.6 12C6.8 12.8 6.8 14 7.6 14.8C8.4 15.6 9.6 15.6 10.4 14.8L15.4 9.8C16.7 8.5 16.7 6.3 15.4 5C14.1 3.7 11.9 3.7 10.6 5L5.2 10.4C3.5 12.1 3.5 14.9 5.2 16.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
-      15
-    ),
-    mic: svg(
-      '<rect x="7.5" y="3.2" width="5" height="8.6" rx="2.5" stroke="currentColor" stroke-width="1.5"/>' +
-      '<path d="M5 10.2C5 13 7.2 15 10 15C12.8 15 15 13 15 10.2M10 15V17.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
-      15
-    ),
-    send: svg(
-      '<path d="M10 15.8V4.6M10 4.6L5.5 9.1M10 4.6L14.5 9.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
-      15
-    ),
-    stop: svg(
-      '<rect x="5.5" y="5.5" width="9" height="9" rx="1.8" fill="currentColor"/>',
-      14
-    ),
-    expand: svg(
-      '<path d="M12.5 4H16V7.5M7.5 16H4V12.5M16 4L11.5 8.5M4 16L8.5 11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
-      14
-    ),
-    close: svg(
-      '<path d="M5.5 5.5L14.5 14.5M14.5 5.5L5.5 14.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
-      14
-    ),
-    shieldAlert: svg(
-      '<path d="M10 2.6L16.2 5V9.6C16.2 13.4 13.6 16.5 10 17.6C6.4 16.5 3.8 13.4 3.8 9.6V5L10 2.6Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>' +
-      '<path d="M10 7V10.6M10 13.2H10.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
-      15
-    )
+    brand: icon("brand", 20),
+    search: icon("search", 16),
+    collapseLeft: icon("collapseLeft", 16),
+    collapseRight: icon("collapseRight", 16),
+    plus: icon("plus", 16),
+    tasks: icon("tasks", 16),
+    report: icon("report", 16),
+    folder: icon("folder", 16),
+    folderOpen: icon("folderOpen", 16),
+    chat: icon("chat", 16),
+    signal: icon("signal", 16),
+    logs: icon("logs", 16),
+    stand: icon("stand", 16),
+    clip: icon("clip", 16),
+    mic: icon("mic", 16),
+    send: icon("send", 16),
+    stop: icon("stop", 16),
+    expand: icon("expand", 16),
+    shrink: icon("shrink", 16),
+    close: icon("close", 16),
+    copy: icon("copy", 16),
+    download: icon("download", 16),
+    filter: icon("filter", 16),
+    chevronDown: icon("chevronDown", 16),
+    chevronRight: icon("chevronRight", 16),
+    user: icon("user", 16),
+    warn: icon("warn", 16),
+    ok: icon("ok", 16),
+    err: icon("err", 16),
+    code: icon("code", 16),
+    settings: icon("settings", 16),
+    icon: icon
   };
 })();

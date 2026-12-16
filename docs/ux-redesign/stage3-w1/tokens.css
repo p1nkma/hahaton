@@ -1,81 +1,84 @@
-/* Этап III: Дизайн-токены «Бетон и металл» + концентрическая геометрия Figma UI-Kit
-   Строгое разделение цветовой семантики:
-   - Активный пункт навигации: стальной сланец (#778899 / steel surface)
-   - Основное действие (Primary CTA): графитовый металл (#21262B)
-   - Критическая угроза / СТОП-кран: приглушенный кармин (#A83232) - никогда не пересекается с навигацией и CTA
+/* Этап III (v2): Дизайн-токены «Бетон и металл» + строгая кратность скруглений 4px (0, 4, 8, 12, 16)
+   Запрещены радиусы 6px, 10px, 14px и декоративные вертикальные полосы у текста.
+   Семантика цветов:
+   - Активный элемент навигации: стальной сланец (#778899 / #323A43)
+   - Основное действие (CTA): графитовый металл (#21262B)
+   - Критическая угроза / функциональное удаление диффа: сдержанный кармин (#9E2B2B)
 */
 
 :root {
-  /* Типографика (Golos Text / Google Sans + JetBrains Mono) */
+  /* Типографика: Golos Text для UI + JetBrains Mono строго для кода, хешей, диффов и логов */
   --font-sans: "Golos Text", "Google Sans", "Noto Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
 
-  /* Базовая палитра заказчика «Бетон и металл» */
-  --metal-dark: #21262B;
-  --metal-dark-elev: #2B3138;
-  --metal-dark-hover: #343B43;
-  --metal-border: #383F47;
+  /* Типографическая шкала (rem, ориентирована на 16px базу) */
+  --text-meta: 0.8125rem;     /* 13px - вторичные метаданные */
+  --text-ui: 0.875rem;        /* 14px - навигация и управляющие элементы */
+  --text-body: 1rem;          /* 16px - основной текст диалога */
+  --text-subhead: 1.125rem;   /* 18px - заголовки панелей */
+  --text-display: 1.625rem;   /* 26px - заголовок нового чата */
+  --text-code: 0.8125rem;     /* 13px - моноширинный код и логи */
+
+  /* Базовая палитра «Бетон и металл» (#21262B, #A9A9A9, #F1F1F1, #778899) */
+  --metal-base: #21262B;
+  --metal-elev: #2A3037;
+  --metal-active: #343C45;
+  --metal-border: #384049;
 
   --concrete-mid: #A9A9A9;
   --concrete-light: #F1F1F1;
   --steel-slate: #778899;
 
-  /* Иерархия светлых архитектурных поверхностей */
-  --surface-canvas: #F1F1F1;       /* Основной фон рабочей области (светлый бетон) */
-  --surface-elevated: #FAFAFA;     /* Карточка композера, верхняя полоса, правая панель */
-  --surface-card: #FFFFFF;         /* Лист кода / диффа / реплика пользователя */
-  --surface-subtle: #E6E8EB;       /* Вторичные плашки, заголовки таблиц, треки */
-  --surface-hover: #DDE0E4;
+  /* Поверхности рабочей области (без слепящего #FFFFFF на крупных зонах) */
+  --surface-canvas: #ECEEF0;      /* Основной холст (бетон с холодным стальным подтоном) */
+  --surface-elevated: #F4F5F7;    /* Верхняя полоса контекста и техническая область */
+  --surface-sheet: #F9FAFB;       /* Лист композера, таблицы диффа и раскрытых инспекторов */
+  --surface-subtle: #E2E5E9;      /* Вторичный фон переключателей и шапок таблиц */
+  --surface-hover: #D8DCE2;
 
-  /* Текст на светлых поверхностях (контраст AAA/AA) */
+  /* Текст на светлой рабочей поверхности */
   --ink-primary: #21262B;
-  --ink-secondary: #485058;
-  --ink-muted: #66707A;
+  --ink-secondary: #49525C;
+  --ink-muted: #646E78;
 
-  /* Текст на темном металле (боковая панель) */
-  --rail-bg: #21262B;
-  --rail-ink: #F1F1F1;
-  --rail-ink-muted: #A9A9A9;
-  --rail-active-bg: rgba(119, 136, 153, 0.22);
-  --rail-active-border: #778899;
+  /* Текст на темном металле левой панели (повышенный контраст >= 6.5:1) */
+  --rail-ink-primary: #F1F1F1;
+  --rail-ink-secondary: #C5CBD3;
+  --rail-ink-muted: #9BA4AE;
 
-  /* Границы и разделители (#A9A9A9 и производные) */
-  --border-hairline: #DCDFE3;
-  --border-concrete: #A9A9A9;
-  --border-strong: #778899;
+  /* Границы (без бездумного #A9A9A9 на каждый элемент) */
+  --border-hairline: rgba(33, 38, 43, 0.09);
+  --border-panel: rgba(33, 38, 43, 0.16);
+  --border-focus: #778899;
+  --border-input: #A9A9A9;
 
   /* Интерактивные акценты */
-  --cta-primary-bg: #21262B;
-  --cta-primary-hover: #14181C;
-  --cta-primary-ink: #F1F1F1;
+  --cta-bg: #21262B;
+  --cta-hover: #14181B;
+  --cta-ink: #F1F1F1;
 
-  --accent-steel: #778899;
-  --accent-steel-soft: rgba(119, 136, 153, 0.14);
-  --accent-steel-border: rgba(119, 136, 153, 0.45);
+  --steel-tint: rgba(119, 136, 153, 0.14);
+  --steel-tint-strong: rgba(119, 136, 153, 0.24);
 
-  /* Семантические статусы (строго отделены от #778899 и #21262B) */
-  --status-crit-ink: #992B2B;
-  --status-crit-marker: #A83232;
-  --status-crit-bg: rgba(168, 50, 50, 0.08);
-  --status-crit-border: rgba(168, 50, 50, 0.28);
+  /* Семантика инцидентов и функционального диффа */
+  --crit-ink: #9E2B2B;
+  --crit-bg: rgba(158, 43, 43, 0.08);
+  --crit-border: rgba(158, 43, 43, 0.24);
 
-  --status-warn-ink: #7E5114;
-  --status-warn-marker: #9A641E;
-  --status-warn-bg: rgba(154, 100, 30, 0.09);
-  --status-warn-border: rgba(154, 100, 30, 0.30);
+  --warn-ink: #8C5811;
+  --warn-bg: rgba(140, 88, 17, 0.09);
 
-  --status-ok-ink: #1F5742;
-  --status-ok-marker: #2A6B52;
-  --status-ok-bg: rgba(42, 107, 82, 0.09);
-  --status-ok-border: rgba(42, 107, 82, 0.28);
+  --ok-ink: #1F6144;
+  --ok-bg: rgba(31, 97, 68, 0.09);
 
-  /* Концентрические скругления (R_outer = R_inner + padding) */
-  --radius-chip: 6px;
-  --radius-control: 8px;
-  --radius-track: 10px;
-  --radius-surface: 14px;
+  /* Строгая сетка скруглений, кратная 4 px (0, 4, 8, 12, 16) */
+  --radius-0: 0px;
+  --radius-4: 4px;
+  --radius-8: 8px;
+  --radius-12: 12px;
+  --radius-16: 16px;
 
-  /* Деликатные тени только для всплывающих слоев */
-  --shadow-popover: 0 10px 26px rgba(33, 38, 43, 0.14);
-  --shadow-composer: 0 2px 10px rgba(33, 38, 43, 0.05);
+  /* Тени только для всплывающих слоев */
+  --shadow-popover: 0 12px 28px rgba(33, 38, 43, 0.14);
+  --shadow-composer: 0 2px 8px rgba(33, 38, 43, 0.05);
 }
