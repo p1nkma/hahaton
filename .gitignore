@@ -1,0 +1,17 @@
+# Dependencies & build
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+
+# Environment & local DB state
+.env
+.env.local
+*.db
+*.sqlite3
+
+# Logs & OS artifacts
+*.log
+.DS_Store
+scratch/
