@@ -1,452 +1,1004 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <title>01-PRESENTATION · КиберЩит-55 · Обоснование проекта</title>
-  <style>
-    @page {
-      size: 1280px 720px;
-      margin: 0;
-    }
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      font-family: "Golos Text", "DejaVu Sans", Arial, sans-serif;
-      color: #21262B;
-      background: #FFFFFF;
-      font-variant-numeric: tabular-nums;
-    }
-    .slide {
-      width: 1280px;
-      height: 720px;
-      padding: 38px 52px 34px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      page-break-after: always;
-      break-after: page;
-      position: relative;
-      overflow: hidden;
-      background: #FFFFFF;
-    }
-    .slide:last-child { page-break-after: auto; break-after: auto; }
-    .slide.dark {
-      background: #21262B;
-      color: #F4F5F7;
-    }
-    .s-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      color: #55697D;
-      border-bottom: 1.5px solid #D9DCE0;
-      padding-bottom: 10px;
-    }
-    .slide.dark .s-top {
-      color: #A9AEB5;
-      border-bottom-color: #3A4149;
-    }
-    .s-body {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 18px;
-      padding: 16px 0;
-    }
-    .s-foot {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12px;
-      color: #5F666D;
-      border-top: 1px solid #E5E7EB;
-      padding-top: 10px;
-    }
-    .slide.dark .s-foot {
-      color: #9AA1A9;
-      border-top-color: #3A4149;
-    }
-    h1 {
-      font-size: 42px;
-      line-height: 1.12;
-      margin: 0 0 12px;
-      letter-spacing: -0.02em;
-    }
-    h2 {
-      font-size: 29px;
-      line-height: 1.16;
-      margin: 0;
-      letter-spacing: -0.015em;
-      color: #11151C;
-    }
-    .slide.dark h1, .slide.dark h2 { color: #FFFFFF; }
-    .lead {
-      font-size: 18px;
-      line-height: 1.45;
-      color: #42484F;
-      margin: 0;
-      max-width: 960px;
-    }
-    .slide.dark .lead { color: #D0D4D9; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-    .card {
-      border: 1px solid #C8CACD;
-      border-radius: 10px;
-      padding: 18px 20px;
-      background: #F8F8F9;
-    }
-    .card.white { background: #FFFFFF; }
-    .card.accent {
-      border: 1.5px solid #21262B;
-      background: #F1F2F4;
-    }
-    .slide.dark .card {
-      background: #2B3138;
-      border-color: #414952;
-    }
-    .big-num {
-      font-size: 31px;
-      font-weight: 700;
-      line-height: 1.05;
-      color: #11151C;
-      margin-bottom: 6px;
-      white-space: nowrap;
-    }
-    .big-num.blue { color: #1F4E79; }
-    .big-num.green { color: #166534; }
-    .big-num.red { color: #991B1B; }
-    .slide.dark .big-num { color: #FFFFFF; }
-    .card-t { font-size: 16px; font-weight: 700; margin: 0 0 8px; color: #11151C; }
-    .slide.dark .card-t { color: #FFFFFF; }
-    .card-p { font-size: 14.5px; line-height: 1.42; color: #42484F; margin: 0; }
-    .slide.dark .card-p { color: #CBD0D6; }
-    ul.clean { margin: 0; padding-left: 18px; font-size: 15px; line-height: 1.46; color: #2D333A; }
-    ul.clean li { margin-bottom: 6px; }
-    table.stbl {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-    }
-    table.stbl th, table.stbl td {
-      border: 1px solid #C8CACD;
-      padding: 9px 12px;
-      text-align: left;
-      vertical-align: top;
-    }
-    table.stbl th { background: #E6E7E9; font-weight: 700; color: #11151C; }
-    table.stbl .num { text-align: right; white-space: nowrap; }
-    table.stbl tr.hi td { background: #EEF2F6; font-weight: 700; }
-    .bar-wrap { display: flex; flex-direction: column; gap: 10px; }
-    .bar-row { display: grid; grid-template-columns: 160px 1fr 110px; align-items: center; gap: 12px; font-size: 14px; }
-    .bar-track { height: 20px; background: #EAECEF; border-radius: 4px; overflow: hidden; }
-    .bar-fill { height: 100%; background: #21262B; border-radius: 4px; }
-    .bar-fill.blue { background: #1F4E79; }
-    .bar-fill.green { background: #166534; }
-    .pill {
-      display: inline-block;
-      font-size: 12.5px;
-      font-weight: 600;
-      padding: 3px 10px;
-      border-radius: 4px;
-      background: #E6E7E9;
-      color: #21262B;
-    }
-    .slide.dark .pill { background: #3A424B; color: #E5E7EB; }
-    .img-frame {
-      border: 1px solid #BFC2C7;
-      border-radius: 8px;
-      padding: 6px;
-      background: #F8F8F9;
-      text-align: center;
-    }
-    .img-frame img { width: 100%; max-height: 365px; object-fit: contain; border-radius: 4px; }
-    .img-cap { font-size: 12.5px; color: #5F666D; margin-top: 4px; }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>КиберЩит-55 - Презентация внедрения и паспорта проекта</title>
+<style>
+  @page {
+    size: 1280px 720px;
+    margin: 0;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+    background: #14171f;
+    color: #1f2430;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .slide {
+    width: 1280px;
+    height: 720px;
+    background: #f5f6f8;
+    position: relative;
+    overflow: hidden;
+    padding: 40px 52px 46px 52px;
+    display: flex;
+    flex-direction: column;
+    page-break-after: always;
+    break-after: page;
+  }
+  .slide.dark {
+    background: linear-gradient(135deg, #1b1f29 0%, #2a3040 58%, #313543 100%);
+    color: #f4f6fa;
+  }
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid #d9dde6;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #5b6273;
+    flex-shrink: 0;
+  }
+  .slide.dark .topbar {
+    border-bottom-color: rgba(255, 255, 255, 0.14);
+    color: #b5bccb;
+  }
+  .topbar .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #313543;
+  }
+  .slide.dark .topbar .brand {
+    color: #ffffff;
+  }
+  .dot-accent {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    background: #ef3e2c;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .h1 {
+    font-size: 30px;
+    line-height: 1.15;
+    font-weight: 800;
+    color: #1c202b;
+    letter-spacing: -0.02em;
+    margin-bottom: 6px;
+  }
+  .slide.dark .h1 {
+    color: #ffffff;
+  }
+  .lead {
+    font-size: 15px;
+    line-height: 1.38;
+    color: #4f5666;
+    margin-bottom: 18px;
+  }
+  .slide.dark .lead {
+    color: #ccd2df;
+  }
+  .accent-text {
+    color: #ef3e2c;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  .grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+  .card {
+    background: #ffffff;
+    border: 1px solid #dfe3ec;
+    border-radius: 10px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+  }
+  .card.dark-card {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #eef1f7;
+  }
+  .card.highlight {
+    background: #313543;
+    border-color: #313543;
+    color: #ffffff;
+  }
+  .card.highlight .kpi-lbl,
+  .card.highlight .muted {
+    color: #c7cddb;
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1f2430;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .card.dark-card .card-title,
+  .card.highlight .card-title {
+    color: #ffffff;
+  }
+  .big-num {
+    font-size: 31px;
+    line-height: 1.08;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #1c202b;
+    white-space: nowrap;
+    margin-bottom: 4px;
+  }
+  .card.highlight .big-num,
+  .slide.dark .big-num {
+    color: #ffffff;
+  }
+  .big-num.red {
+    color: #ef3e2c;
+  }
+  .kpi-lbl {
+    font-size: 12px;
+    line-height: 1.32;
+    color: #555c6e;
+  }
+  .muted {
+    font-size: 12.5px;
+    line-height: 1.36;
+    color: #565e70;
+  }
+  .card.dark-card .muted {
+    color: #c5ccda;
+  }
+  .tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: #eef1f6;
+    color: #313543;
+    white-space: nowrap;
+  }
+  .tag.red {
+    background: rgba(239, 62, 44, 0.12);
+    color: #c92d1d;
+  }
+  .slide.dark .tag.red,
+  .card.highlight .tag.red {
+    background: rgba(239, 62, 44, 0.22);
+    color: #ff8e82;
+  }
+  .tag.green {
+    background: #e3f5eb;
+    color: #136c3e;
+  }
+  ul.clean {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  ul.clean li {
+    font-size: 12.8px;
+    line-height: 1.35;
+    padding-left: 14px;
+    position: relative;
+  }
+  ul.clean li::before {
+    content: "-";
+    position: absolute;
+    left: 0;
+    color: #ef3e2c;
+    font-weight: 800;
+  }
+  table.stbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  table.stbl th {
+    text-align: left;
+    font-weight: 700;
+    color: #313543;
+    background: #eef1f6;
+    padding: 7px 9px;
+    border-bottom: 1.5px solid #cfd6e3;
+    white-space: nowrap;
+  }
+  table.stbl td {
+    padding: 6.5px 9px;
+    border-bottom: 1px solid #e6e9f0;
+    color: #252b38;
+    vertical-align: top;
+  }
+  table.stbl tr.total-row td {
+    font-weight: 700;
+    background: #f2f4f8;
+    border-top: 1.5px solid #cfd6e3;
+    color: #1c202b;
+  }
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .bar-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 148px 1fr 78px;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+  }
+  .bar-track {
+    height: 11px;
+    background: #e9edf4;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    background: #313543;
+    border-radius: 6px;
+  }
+  .bar-fill.red {
+    background: #ef3e2c;
+  }
+  .bar-fill.green {
+    background: #1b8a52;
+  }
+  .img-frame {
+    border: 1px solid #d5dbe6;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+  }
+  .img-frame img {
+    width: 100%;
+    height: 280px;
+    object-fit: cover;
+    object-position: top left;
+    display: block;
+  }
+  .img-cap {
+    padding: 8px 12px;
+    font-size: 11.5px;
+    color: #464d5e;
+    background: #f8f9fb;
+    border-top: 1px solid #e4e8f0;
+  }
+  .footer {
+    position: absolute;
+    left: 52px;
+    right: 52px;
+    bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: #6b7385;
+  }
+  .slide.dark .footer {
+    color: #9ba4b8;
+  }
+  .hero-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 20px;
+  }
+  .pill-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .pill {
+    padding: 6px 12px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    font-size: 12.5px;
+    color: #e3e7f0;
+  }
+  .flow-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+  .step-num {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #ef3e2c;
+    margin-bottom: 4px;
+  }
+</style>
 </head>
 <body>
 
-  <!-- СЛАЙД 1: Титульный -->
-  <section class="slide dark">
-    <div class="s-top">
-      <span>ЧЕМПИОНАТ «iТИгры 2026» · ЦИФРОВАЯ ТРАНСФОРМАЦИЯ · МОДУЛЬ Е «ВНЕДРЕНИЕ»</span>
-      <span>КОМАНДА № 01 · ОМСК, 2026</span>
-    </div>
-    <div class="s-body">
-      <div><span class="pill">ИНВЕСТИЦИОННОЕ ПРЕДЛОЖЕНИЕ ДЛЯ РУКОВОДСТВА РЕГИОНА И ОПЕРАТОРА «ТОП-ИТ»</span></div>
-      <h1>«КиберЩит-55»: единая платформа защиты школ и практической подготовки ИБ-кадров Омской области</h1>
-      <p class="lead">Закрываем кадровый дефицит и киберриски 150+ образовательных организаций без затрат из бюджета школ, выходя на операционную самоокупаемость к 3-му году работы.</p>
-      <div class="grid-4" style="margin-top:12px;">
-        <div class="card"><div class="big-num">4,31 млн ₽</div><div class="card-p">Стартовый CAPEX (&lt; 2% гранта ОмГТУ «Топ-ИТ»)</div></div>
-        <div class="card"><div class="big-num">14,6 мес.</div><div class="card-p">Окупаемость по совокупному эффекту региона</div></div>
-        <div class="card"><div class="big-num">+33,3 млн ₽</div><div class="card-p">Чистый дисконтированный доход NPV (3 г., 18%)</div></div>
-        <div class="card"><div class="big-num">107,0%</div><div class="card-p">Самоокупаемость OPEX B2B-подписками на 3 год</div></div>
+<!-- СЛАЙД 1: Титул и экономическая суть -->
+<section class="slide dark">
+  <div class="topbar">
+    <div class="brand"><span class="dot-accent"></span> КИБЕРЩИТ-55 · ОМСКАЯ ОБЛАСТЬ</div>
+    <div>МОДУЛЬ Е · ВНЕДРЕНИЕ И ПАСПОРТ ПРОЕКТА · КОМАНДА № 01</div>
+  </div>
+  <div class="hero-main">
+    <div>
+      <div class="pill-row" style="margin-bottom: 14px;">
+        <span class="pill">Горизонт 2027-2030 гг.</span>
+        <span class="pill">Поэтапный пилот с порогом в октябре 2027 г.</span>
+        <span class="pill">AI-SOC + Полигон + Биржа + Аттестация</span>
+      </div>
+      <div class="h1" style="font-size: 42px; line-height: 1.08; margin-bottom: 12px;">
+        Цифровая трансформация киберзащиты<br/>учреждений Омской области <span class="accent-text">«КиберЩит-55»</span>
+      </div>
+      <div class="lead" style="font-size: 16.5px; max-width: 1020px; margin-bottom: 4px;">
+        Региональная платформа на базе собственных мощностей: снимает нагрузку с администраторов ОУ за счёт ИИ-фильтрации шума и первой линии стажёров под контролем наставников L2 без покупки оборудования учреждениями.
       </div>
     </div>
-    <div class="s-foot">
-      <span>Рабочий стенд: https://cybershield-55-production.up.railway.app/</span>
-      <span>Слайд 1 из 10</span>
-    </div>
-  </section>
 
-  <!-- СЛАЙД 2: Актуальность и цена бездействия -->
-  <section class="slide">
-    <div class="s-top"><span>КИБЕРЩИТ-55 · ОБОСНОВАНИЕ НЕОБХОДИМОСТИ</span><span>ПРОБЛЕМА AS-IS</span></div>
-    <div class="s-body">
-      <h2>Почему старая модель обороны больше не работает: две взаимосвязанные боли региона</h2>
-      <div class="grid-3">
-        <div class="card">
-          <div class="big-num red">58,2%</div>
-          <div class="card-t">Рост ИТ-преступлений в регионе</div>
-          <div class="card-p">Доля ИТ-преступлений в тяжкой и особо тяжкой преступности Омской области (рост особо тяжких в 1,4 раза). 50-60% взломов начинаются с фишинга, среднее время реакции MTTR ~48 часов.</div>
-        </div>
-        <div class="card">
-          <div class="big-num red">0 ставок</div>
-          <div class="card-t">Незащищенный периметр 32 районов</div>
-          <div class="card-p">В школах нет штатных ИБ-специалистов, охват 2FA &lt; 30% (в ОУ-015 база 26%, клики фишинга 20%). Сайты школ и колледжей становятся точкой входа (Supply Chain) на ведомства.</div>
-        </div>
-        <div class="card">
-          <div class="big-num blue">6 мес.</div>
-          <div class="card-t">Разрыв между вузами и бизнесом</div>
-          <div class="card-p">В регионе &gt;70 тыс. студентов вузов и 58 тыс. СПО, но без боевого опыта на российских СЗИ работодатели тратят полгода на доучивание, а отток кадров за 10 лет составил -206,5 тыс. чел.</div>
-        </div>
+    <div class="grid-4">
+      <div class="card dark-card">
+        <div class="kpi-lbl" style="color: #b8c0d1; margin-bottom: 6px;">Охват к 2030 году</div>
+        <div class="big-num">210 ОУ</div>
+        <div class="muted">15 (2027) -> 150 (2028) -> 180 (2029) -> 210 ОУ</div>
       </div>
-      <div class="card accent">
-        <p class="card-p"><strong>Вывод для руководства:</strong> нанять 0,5 ставки ИБ хотя бы в 150 организаций стоит <strong>~70,2 млн ₽ в год</strong> - у бюджета школ этих ресурсов нет. Решение - объединить защиту ОУ и реальную практику студентов на единой региональной платформе.</p>
+      <div class="card dark-card">
+        <div class="kpi-lbl" style="color: #b8c0d1; margin-bottom: 6px;">Экономика (4 года, r = 12%)</div>
+        <div class="big-num red">+3,26 млн ₽</div>
+        <div class="muted">NPV при ставке 12% · ROI 21,6% · Окупаемость в 2030 г.</div>
+      </div>
+      <div class="card dark-card">
+        <div class="kpi-lbl" style="color: #b8c0d1; margin-bottom: 6px;">Старт + пилот 2027 г.</div>
+        <div class="big-num">4,80 млн ₽</div>
+        <div class="muted">2,40 млн ₽ подготовка + 2,40 млн ₽ пилот (2 транша)</div>
+      </div>
+      <div class="card dark-card">
+        <div class="kpi-lbl" style="color: #b8c0d1; margin-bottom: 6px;">МСП-выручка и выпуск</div>
+        <div class="big-num">6,72 млн ₽</div>
+        <div class="muted">40 МСП по 10 тыс. ₽/мес · >= 250 выпускников/год</div>
       </div>
     </div>
-    <div class="s-foot"><span>Источники: Стратегия СЭР-2030 ОО, Модуль А и Б (ОУ-015)</span><span>Слайд 2 из 10</span></div>
-  </section>
 
-  <!-- СЛАЙД 3: Целевая модель (Два контура на одном ядре) -->
-  <section class="slide">
-    <div class="s-top"><span>КИБЕРЩИТ-55 · СУТЬ ПРОЕКТА</span><span>АРХИТЕКТУРА ТРАНСФОРМАЦИИ</span></div>
-    <div class="s-body">
-      <h2>Два сквозных контура: защита бюджетных ОУ + открытый полигон и стажировки</h2>
-      <div class="grid-2">
-        <div class="card white" style="border-top:4px solid #21262B;">
-          <div class="card-t" style="font-size:19px;">Контур 1. Co-Managed AI-SOC для ОУ, СПО и МСУ</div>
-          <ul class="clean">
-            <li><strong>0 ₽ затрат школы:</strong> легкий коллектор M1 маскирует ПДн внутри ОУ и шлет обезличенные логи по mTLS в кластер ОмГТУ / СНЦ ВВОД.</li>
-            <li><strong>ИИ-фильтр + человек L2:</strong> локальная LLM отсеивает &gt;= 85% фонового шума; при 1 пропуске маяка Canary срабатывает стоп-кран автозакрытия.</li>
-            <li><strong>Понятный кабинет W5:</strong> учитель/админ ОУ получает 3 шага на русском языке без жаргона и подтверждает выполнение в 1 клик (<code>message_id</code>).</li>
-            <li><strong>Результат:</strong> MTTR падает с 48 до &lt;= 16 ч, 2FA -&gt; 100%, клики фишинга -65%.</li>
-          </ul>
+    <div class="card dark-card" style="padding: 12px 16px; flex-direction: row; justify-content: space-between; align-items: center;">
+      <div style="font-size: 13px; color: #e2e6f0;">
+        <strong>Команда № 01:</strong> Михаил Полунин (лидер), Иван Бичун, Софья Пархоменко, Анастасия Белорусова
+      </div>
+      <div style="font-size: 12.5px; color: #9fc0ff;">
+        Стенд: https://cybershield-55-production.up.railway.app/
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>Паспорт проекта цифровой трансформации · Декабрь 2026</span>
+    <span>Слайд 1 / 10</span>
+  </div>
+</section>
+
+<!-- СЛАЙД 2: Зачем менять процессы (До -> После) -->
+<section class="slide">
+  <div class="topbar">
+    <div class="brand"><span class="dot-accent"></span> ПРОБЛЕМА И ЦЕЛЕВАЯ ТРАНСФОРМАЦИЯ</div>
+    <div>СВЯЗКА МОДУЛЕЙ А - В</div>
+  </div>
+  <div class="h1">Разрыв между нагрузкой на ИТ в школах и дефицитом L1/L2 кадров</div>
+  <div class="lead">Вместо реактивного разбора логов администраторами ОУ внедряется разделённая модель: ИИ-фильтр + стажёр L1 + проверка наставником L2 + полигон для цифровых продуктов.</div>
+
+  <div class="grid-2" style="flex: 1;">
+    <div class="card">
+      <div class="card-title">Как процесс работает сейчас (AS-IS) <span class="tag red">Узкие места</span></div>
+      <ul class="clean" style="margin-top: 4px; gap: 9px;">
+        <li><strong>Перегрузка администраторов ОУ:</strong> ручной разбор событий безопасности занимает часы, средний срок реагирования достигает <strong>48 ч</strong>.</li>
+        <li><strong>Фишинговые инциденты и доступ:</strong> доля кликов по фишингу составляет <strong>20%</strong>, нет единого контура обязательной 2FA и быстрой проверки.</li>
+        <li><strong>Изолированная проверка проектов:</strong> ИТ-проекты вузов и партнёров тестируются разрозненно, без криптографически неизменяемой привязки к сборке SHA-256.</li>
+        <li><strong>Учебный разрыв у стажёров:</strong> студенты не имеют доступа к реальному потоку SIEM/EDR и обезличенным стендам с наставническим контролем L2.</li>
+      </ul>
+    </div>
+
+    <div class="card highlight">
+      <div class="card-title">Целевой процесс после внедрения (TO-BE) <span class="tag red">Цель 2027-2030</span></div>
+      <ul class="clean" style="margin-top: 4px; gap: 9px; color: #eef1f7;">
+        <li><strong>Единая агентная среда:</strong> локальный ИИ фильтрует <strong>>= 85%</strong> фонового шума при 0 критических пропусков и ложных сработках Canary <strong>&lt;= 1%</strong>.</li>
+        <li><strong>Экономия 8 ч/мес на каждое ОУ:</strong> формула без двойного счёта <code>(24 - 14) - (22 - 20) = 8 ч/мес</code>, <strong>MTTR до 24 ч</strong> в пилоте и <strong>до 16 ч</strong> при расширении.</li>
+        <li><strong>Неизменяемый Полигон и Биржа:</strong> каждое тестирование привязано к сборке SHA-256; к 2028 г. <strong>120 проверок/год</strong> и <strong>>= 90 Киберпаспортов/год</strong>.</li>
+        <li><strong>Контроль качества L1 без подсказок:</strong> не менее <strong>85%</strong> стажёров проходят зачёт <code>blind_no_ai</code> (<strong>>= 5 из 6</strong> баллов, 0 критических ошибок).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="grid-4" style="margin-top: 14px;">
+    <div class="card" style="padding: 11px 14px;">
+      <div class="kpi-lbl">MTTR реагирования</div>
+      <div style="font-size: 20px; font-weight: 800; color: #1c202b;">48 ч -> &lt;= 16 ч</div>
+    </div>
+    <div class="card" style="padding: 11px 14px;">
+      <div class="kpi-lbl">Клики по фишингу</div>
+      <div style="font-size: 20px; font-weight: 800; color: #ef3e2c;">20% -> 7% (-65%)</div>
+    </div>
+    <div class="card" style="padding: 11px 14px;">
+      <div class="kpi-lbl">Покрытие 2FA и фильтр ИИ</div>
+      <div style="font-size: 20px; font-weight: 800; color: #1c202b;">100% / >= 85%</div>
+    </div>
+    <div class="card" style="padding: 11px 14px;">
+      <div class="kpi-lbl">Трудоустройство в регионе</div>
+      <div style="font-size: 20px; font-weight: 800; color: #136c3e;">>= 85% выпускников</div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>КиберЩит-55 · Переход от реактивной поддержки к управляемому контуру</span>
+    <span>Слайд 2 / 10</span>
+  </div>
+</section>
+
+<!-- СЛАЙД 3: Что уже реализовано (Модули В-Г и стенд) -->
+<section class="slide">
+  <div class="topbar">
+    <div class="brand"><span class="dot-accent"></span> РАЗРАБОТАННЫЙ ПРОДУКТ И КАЧЕСТВО</div>
+    <div>МОДУЛИ В И Г · ПРОТОТИП</div>
+  </div>
+  <div class="h1">Готовая база к запуску: рабочая среда и календарь ИБ-событий</div>
+  <div class="lead">В модулях В-Г реализован рабочий веб-интерфейс (W1-W5), ролевая модель из 8 ролей и серверная бизнес-логика с защищённой приёмкой сборок.</div>
+
+  <div class="grid-2" style="margin-bottom: 14px;">
+    <div class="img-frame">
+      <img src="../screens/03_intern_w1_code_diff.png" alt="Агентная рабочая среда стажёра W1" />
+      <div class="img-cap"><strong>Рис. 1.</strong> Среда W1: проекты с привязкой к версиям SHA-256, чат с ИИ-ассистентом и техническая область (лог, дифф, отчёт).</div>
+    </div>
+    <div class="img-frame">
+      <img src="../screens/12_polza_ai_calendar_navigator.png" alt="Реестр компаний и календарь ИБ-мероприятий" />
+      <div class="img-cap"><strong>Рис. 2.</strong> Навигатор ИБ-мероприятий и региональный рейтинг 128 компаний с ИИ-разбором (интеграция Polza AI).</div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card" style="padding: 13px 16px;">
+      <div class="card-title">Серверный контроль доступа <span class="tag green">Проверено</span></div>
+      <div class="muted">Разграничение по ролям на сервере: стажёр (лимит 2 слотов, бронь 24 ч), наставник L2, админ ОУ, партнёр, модератор и админ платформы.</div>
+    </div>
+    <div class="card" style="padding: 13px 16px;">
+      <div class="card-title">Зачёт и защита Киберпаспорта <span class="tag green">Инвариант</span></div>
+      <div class="muted">Выпуск достоверного Киберпаспорта запрещён до подтверждения ре-теста. В режиме <code>blind_no_ai</code> подсказки ИИ отключены на сервере.</div>
+    </div>
+    <div class="card" style="padding: 13px 16px;">
+      <div class="card-title">Порог до 2-го транша пилота <span class="tag red">Гейт 2027</span></div>
+      <div class="muted">Прохождение всех тест-кейсов <code>T01-T24</code>, независимых мутационных тестов <code>T01-T10</code> и 0 критических уязвимостей веб-шлюза.</div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Демонстрационный стенд: https://cybershield-55-production.up.railway.app/</span>
+    <span>Слайд 3 / 10</span>
+  </div>
+</section>
+
+<!-- СЛАЙД 4: План внедрения 2027-2030 (этапы и порог) -->
+<section class="slide">
+  <div class="topbar">
+    <div class="brand"><span class="dot-accent"></span> ПЛАН ВНЕДРЕНИЯ И МАСШТАБИРОВАНИЯ</div>
+    <div>2027 - 2030 · КОНТРОЛЬНАЯ ТОЧКА В ОКТЯБРЕ 2027</div>
+  </div>
+  <div class="h1">Дорожная карта: от подготовки 2,40 млн ₽ до 210 ОУ и 40 МСП</div>
+  <div class="lead">Решение о массовом расширении на 150 учреждений принимается отдельно в октябре 2027 г. только при подтверждении фактических метрик пилота.</div>
+
+  <div class="flow-4" style="margin-bottom: 14px;">
+    <div class="card">
+      <div class="step-num">ЭТАП 0 · Q1 2027</div>
+      <div class="card-title">Подготовка и приёмка</div>
+      <div class="muted" style="margin-bottom: 8px;">Старт: <strong>2,40 млн ₽</strong>. Развёртывание на региональных мощностях, перенос ядра, роли, обследование и учебная база.</div>
+      <span class="tag">0 критических уязвимостей</span>
+    </div>
+    <div class="card">
+      <div class="step-num">ВОЛНА 1 · АПР 2027</div>
+      <div class="card-title">Первый пилот (4 нед.)</div>
+      <div class="muted" style="margin-bottom: 8px;"><strong>3 ОУ</strong>, <strong>20 стажёров</strong> (1-я смена L1), <strong>2 наставника L2</strong> (200 мин/нед из 300 мин лимита), 10 проектов, A/B контроль.</div>
+      <span class="tag">Бюджет 2027: 2,40 млн ₽</span>
+    </div>
+    <div class="card">
+      <div class="step-num">ВОЛНА 2 · МАЙ-СЕН 2027</div>
+      <div class="card-title">Расширение пилота</div>
+      <div class="muted" style="margin-bottom: 8px;"><strong>+12 ОУ</strong> (3 группы по 4) -> <strong>15 ОУ</strong>, <strong>60 стажёров</strong> в 3 сменах, <strong>30 проверок</strong> на полигоне, мин. 4 наставника L2.</div>
+      <span class="tag red">Гейт: октябрь 2027</span>
+    </div>
+    <div class="card highlight">
+      <div class="step-num" style="color: #ff8e82;">ЭТАП 3 · 2028-2030</div>
+      <div class="card-title">Регион и рынок МСП</div>
+      <div class="muted" style="margin-bottom: 8px;"><strong>150 -> 180 -> 210 ОУ</strong>, выход на <strong>120 проверок/год</strong> и <strong>40 МСП-подписок</strong> по 10 тыс. ₽/мес.</div>
+      <span class="tag red">>= 250 выпускников/год</span>
+    </div>
+  </div>
+
+  <div class="card" style="flex: 1; padding: 14px 18px;">
+    <div class="card-title" style="margin-bottom: 8px;">Операционные показатели масштабирования по годам</div>
+    <table class="stbl">
+      <thead>
+        <tr>
+          <th>Показатель</th>
+          <th class="num">2027 (пилот)</th>
+          <th class="num">2028</th>
+          <th class="num">2029</th>
+          <th class="num">2030</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Учреждений под мониторингом (на конец года / среднее активных)</td>
+          <td class="num">15 / 9</td>
+          <td class="num">150 / 85</td>
+          <td class="num">180 / 165</td>
+          <td class="num"><strong>210 / 195</strong></td>
+        </tr>
+        <tr>
+          <td>Проектов на полигоне (проверок в год) / Киберпаспортов</td>
+          <td class="num">30 / пилот</td>
+          <td class="num">120 / >= 90</td>
+          <td class="num">120 / >= 90</td>
+          <td class="num"><strong>120 / >= 90</strong></td>
+        </tr>
+        <tr>
+          <td>Активных МСП-подписок по 10 тыс. ₽/мес (конец года / среднее)</td>
+          <td class="num">0 / 0</td>
+          <td class="num">12 / 6</td>
+          <td class="num">24 / 18</td>
+          <td class="num"><strong>40 / 32</strong></td>
+        </tr>
+        <tr class="total-row">
+          <td>Подготовлено кадров (цель 2030: >= 250 выпускников/год)</td>
+          <td class="num">60 стажёров</td>
+          <td class="num">масштабирование смен</td>
+          <td class="num">рост групп L1/L2</td>
+          <td class="num"><strong>295 вх. -> >= 250 вып.</strong></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="footer">
+    <span>Ключевое ограничение мощностей к 2030 г.: 15 групп по 20 чел. требуют 1 200 ч наставников L2 при доступном фонде 1 680 ч</span>
+    <span>Слайд 4 / 10</span>
+  </div>
+</section>
+
+<!-- СЛАЙД 5: Обучение и аттестация -->
+<section class="slide">
+  <div class="topbar">
+    <div class="brand"><span class="dot-accent"></span> ПРОГРАММА ОБУЧЕНИЯ И ЗАЧЁТНАЯ ДИСЦИПЛИНА</div>
+    <div>3 НЕДЕЛИ · АСТРОНОМИЧЕСКИЕ ЧАСЫ</div>
+  </div>
+  <div class="h1">Ролевое обучение без перегрузки персонала и честный зачёт без ИИ</div>
+  <div class="lead">Обучение занимает 3 недели (диагностика -> ролевой трек -> контрольная смена) и завершается повторной проверкой навыков через 30 дней.</div>
+
+  <div class="grid-2" style="flex: 1;">
+    <div class="card">
+      <div class="card-title">Объём подготовки по ролям (астрономических часов)</div>
+      <div class="bar-wrap" style="margin-top: 6px; gap: 10px;">
+        <div class="bar-row">
+          <span><strong>Стажёр L1</strong></span>
+          <div class="bar-track"><div class="bar-fill red" style="width: 100%;"></div></div>
+          <span class="num"><strong>16 ч</strong></span>
         </div>
-        <div class="card white" style="border-top:4px solid #1F4E79;">
-          <div class="card-t" style="font-size:19px;">Контур 2. OmCTF-Sandbox и биржа смен «Топ-ИТ»</div>
-          <ul class="clean">
-            <li><strong>Открытый полигон (DNS TXT):</strong> вузы, стартапы и МСП загружают сборки (URL/Git/Docker) в одноразовые контейнеры (<code>--network none</code>).</li>
-            <li><strong>Обучение на реальных кейсах:</strong> смены стажеров ОмГТУ, ОмГУ и «Школы 21» разбирают дефекты, пишут diff-патчи и отчеты в портфолио.</li>
-            <li><strong>«КиберПаспорт» по SHA-256:</strong> подпись L2 только после чистого ре-теста сборки; сквозной балл практики обновляет рейтинг ИТ-компаний.</li>
-            <li><strong>Результат:</strong> &gt;= 120 краш-тестов/год, &gt;= 250 стажеров/год, онбординг 3 недели.</li>
-          </ul>
+        <div class="bar-row">
+          <span><strong>Наставник L2</strong></span>
+          <div class="bar-track"><div class="bar-fill" style="width: 62.5%;"></div></div>
+          <span class="num"><strong>10 ч</strong></span>
+        </div>
+        <div class="bar-row">
+          <span>Администратор ОУ</span>
+          <div class="bar-track"><div class="bar-fill" style="width: 37.5%;"></div></div>
+          <span class="num">6 ч</span>
+        </div>
+        <div class="bar-row">
+          <span>Админ платформы</span>
+          <div class="bar-track"><div class="bar-fill" style="width: 37.5%;"></div></div>
+          <span class="num">6 ч</span>
+        </div>
+        <div class="bar-row">
+          <span>Модератор</span>
+          <div class="bar-track"><div class="bar-fill" style="width: 25%;"></div></div>
+          <span class="num">4 ч</span>
+        </div>
+        <div class="bar-row">
+          <span>Методист / рук-ль</span>
+          <div class="bar-track"><div class="bar-fill" style="width: 25%;"></div></div>
+          <span class="num">4 ч</span>
+        </div>
+        <div class="bar-row">
+          <span>Партнёр (Полигон)</span>
+          <div class="bar-track"><div class="bar-fill" style="width: 12.5%;"></div></div>
+          <span class="num">2 ч</span>
+        </div>
+        <div class="bar-row">
+          <span>Все участники (база)</span>
+          <div class="bar-track"><div class="bar-fill green" style="width: 12.5%;"></div></div>
+          <span class="num">2 ч</span>
         </div>
       </div>
     </div>
-    <div class="s-foot"><span>Соответствие: IDEF0 A0, BPMN 2.0 TO-BE № 1-2, ГОСТ 19.201-78</span><span>Слайд 3 из 10</span></div>
-  </section>
 
-  <!-- СЛАЙД 4: Безопасность и доверие регуляторов -->
-  <section class="slide">
-    <div class="s-top"><span>КИБЕРЩИТ-55 · КОМПЛАЕНС И КОНТРОЛЬ КАЧЕСТВА</span><span>152-ФЗ · 187-ФЗ · ПП № 1522</span></div>
-    <div class="s-body">
-      <h2>Защита от утечек, правовых рисков и ошибок ИИ заложена в архитектуру</h2>
-      <div class="grid-3">
-        <div class="card">
-          <div class="card-t">152-ФЗ: нулевой доступ к ПДн</div>
-          <p class="card-p">Маскирование ФИО/IP выполняется внутри ОУ на коллекторе M1. Стажер L1 работает с обезличенным журналом в режиме Read-Only, школьники OmCTF Junior полностью изолированы от данных ОУ. Гранулярные согласия с мгновенным отзывом <code>revoked_at</code>.</p>
-        </div>
-        <div class="card">
-          <div class="card-t">187-ФЗ и импортонезависимость</div>
-          <p class="card-p">Развертывание на Astra Linux / РЕД ОС, PostgreSQL 16 (23 таблицы 3НФ), Kaspersky KUMA (резерв Wazuh), OWASP+Semgrep+Promptfoo. Локальная LLM в ЦОД СНЦ ВВОД без зарубежных облаков. Карточки в НКЦКИ/ГосСОПКА отправляет только L2.</p>
-        </div>
-        <div class="card">
-          <div class="card-t">Защита от ошибок ИИ и фейков</div>
-          <p class="card-p">Контроль выборки <code>event_review</code> блокирует автозакрытие при 1 пропуске. Зачетная аттестация проходит в серверном режиме <code>blind_no_ai</code> (HTTP 403 на запросы ИИ) с порогом 5/6 и независимой перепроверкой вторым экспертом L2-2.</p>
-        </div>
+    <div style="display: flex; flex-direction: column; gap: 14px;">
+      <div class="card">
+        <div class="card-title">Три недели подготовки и приёма в смену</div>
+        <ul class="clean" style="gap: 7px;">
+          <li><strong>Неделя 1 - Диагностика и база:</strong> входной срез навыков, техника безопасности, правила обезличивания данных и защита ПДн.</li>
+          <li><strong>Неделя 2 - Ролевые треки:</strong> симуляция инцидентов W1, разбор логов и патчей SHA-256, отработка инструкций администратора ОУ.</li>
+          <li><strong>Неделя 3 - Контрольная смена:</strong> самостоятельное дежурство L1 и приёмка у наставника L2 с фиксацией результата в журнале.</li>
+        </ul>
       </div>
-      <div class="card accent">
-        <p class="card-p"><strong>Правовая чистота полигона (ст. 272-274.1 УК РФ):</strong> проверка любой внешней системы запускается только после верификации домена через <code>DNS TXT</code> / подписи NDA и привязывается к неизменяемому <code>SHA-256</code> бинарной сборки.</p>
+      <div class="card highlight" style="flex: 1;">
+        <div class="card-title">Критерии допуска и удержания навыка <span class="tag red">Blind-контроль</span></div>
+        <ul class="clean" style="gap: 7px; color: #eef1f7;">
+          <li><strong>Стажёры L1:</strong> не менее <strong>5 из 6</strong> баллов в режиме <code>blind_no_ai</code> (подсказки ИИ отключены сервером) и <strong>0 критических ошибок</strong>.</li>
+          <li><strong>Штатные роли и ОУ:</strong> тест <strong>>= 80%</strong> + практическая проверка типового инцидента и 2FA.</li>
+          <li><strong>Ре-чек через 30 дней:</strong> повторный срез для исключения деградации навыка после выхода в смену.</li>
+        </ul>
       </div>
     </div>
-    <div class="s-foot"><span>Проверено программой испытаний (24 тест-кейса T01-T24)</span><span>Слайд 4 из 10</span></div>
-  </section>
+  </div>
 
-  <!-- СЛАЙД 5: Готовый работающий прототип и стек -->
-  <section class="slide">
-    <div class="s-top"><span>КИБЕРЩИТ-55 · ТЕХНИЧЕСКАЯ ГОТОВНОСТЬ</span><span>РАБОТАЮЩИЙ ПРОТОТИП (МОДУЛЬ Д)</span></div>
-    <div class="s-body">
-      <h2>Команда уже собрала и развернула работающий прототип платформы</h2>
-      <div class="grid-2">
-        <div class="img-frame">
-          <img src="../screens/03_intern_w1_code_diff.png" alt="Среда W1 аудит кода" />
-          <div class="img-cap">Рабочее пространство W1: аудит сборки v1.2, diff патча, PoC и бинарный SHA-256</div>
-        </div>
-        <div class="img-frame">
-          <img src="../screens/12_polza_ai_calendar_navigator.png" alt="Календарь и AI-навигатор" />
-          <div class="img-cap">Региональный календарь ИТ-мероприятий, ТОП-10 компаний (128 из 32 479) и AI-навигатор</div>
-        </div>
-      </div>
-      <div class="card accent" style="padding:12px 18px;">
-        <p class="card-p"><strong>Живой стенд для проверки сейчас:</strong> <code>https://cybershield-55-production.up.railway.app/</code> · Все критические правила RBAC, побайтовый SHA-256, лимит 2 слотов (24ч), нормализованный рейтинг 0-100 и блокировка <code>blind_no_ai</code> покрыты автотестами.</p>
-      </div>
-    </div>
-    <div class="s-foot"><span>Автономный дистрибутив 01-PO.zip запускается без сторонних пакетов</span><span>Слайд 5 из 10</span></div>
-  </section>
+  <div class="footer">
+    <span>Оценка нагрузки: 20 стажёров в 1-й волне = 200 мин/нед наставников L2 при лимите 300 мин (резерв 100 мин)</span>
+    <span>Слайд 5 / 10</span>
+  </div>
+</section>
 
-  <!-- СЛАЙД 6: Ролевая модель и обучение -->
-  <section class="slide">
-    <div class="s-top"><span>КИБЕРЩИТ-55 · ЛЮДИ И ПРОЦЕССЫ</span><span>ОРГМОДЕЛЬ И ОБУЧЕНИЕ</span></div>
-    <div class="s-body">
-      <h2>Матричная оргструктура: 1 опытный L2 управляет сменой из 20 стажеров (&lt;= 5 ч/нед.)</h2>
-      <table class="stbl">
+<!-- СЛАЙД 6: Затраты на старт и пилот (4,80 млн ₽) -->
+<section class="slide">
+  <div class="topbar">
+    <div class="brand"><span class="dot-accent"></span> СТРУКТУРА ЗАТРАТ СТАРТА И ПИЛОТА</div>
+    <div>ПОСТОЯННЫЕ ЦЕНЫ ДЕКАБРЯ 2026</div>
+  </div>
+  <div class="h1">Запуск 2027 года: 2,40 млн ₽ подготовка + 2,40 млн ₽ пилот = 4,80 млн ₽</div>
+  <div class="lead">Школы и колледжи оборудование не закупают: платформа разворачивается на региональных серверных мощностях (грант «Топ-ИТ» в доходы не включён).</div>
+
+  <div class="grid-2" style="flex: 1;">
+    <div class="card">
+      <div class="card-title">Этап подготовки (до запуска пилота) <span class="tag">2 400 тыс. ₽</span></div>
+      <table class="stbl" style="margin-top: 4px;">
         <thead>
-          <tr><th style="width:22%;">Роль в проекте</th><th style="width:15%;">Обучение</th><th style="width:39%;">Зона ответственности в новом процессе</th><th style="width:24%;">Критерий допуска</th></tr>
+          <tr><th>Статья расходов</th><th class="num">Сумма, тыс. ₽</th></tr>
         </thead>
         <tbody>
-          <tr><td><strong>Тимлид SOC L2</strong> (новая)</td><td>16 ак. ч.</td><td>Приемка смены 14:00, снятие стоп-крана <code>event_review</code>, НКЦКИ, подпись Киберпаспортов</td><td>Деловая игра S40 + паспорт</td></tr>
-          <tr><td><strong>Стажер L1</strong> (изм.)</td><td>36 ак. ч. (3 нед.)</td><td>Пре-триаж обезличенных логов, аудит сборок (лимит 2 слота по 24ч), патчи и отчеты W3</td><td>Зачет <code>blind_no_ai</code> (&gt;= 5/6)</td></tr>
-          <tr><td><strong>MLOps / DevSecOps</strong> (новая)</td><td>16 ак. ч.</td><td>Локальная LLM СНЦ ВВОД, изоляция полигона, ловушки Canary (&lt;= 1% ложных срабатываний)</td><td>Стенд с нуля + RPO &lt;= 1 ч</td></tr>
-          <tr><td><strong>Методист / Куратор</strong> (изм.)</td><td>12 ак. ч.</td><td>Ротация смен (ОмГТУ / ОмГУ / СПО / «Школа 21»), проверка L2-2, экспорт в ГИС СЦОС</td><td>Калибровка 3 работ + СЦОС</td></tr>
-          <tr><td><strong>Админ ОУ</strong> (внешн.)</td><td>4 ак. ч.</td><td>Подключение коллектора M1, закрытие пошаговых инструкций в кабинете W5</td><td>Отработка инцидента + 2FA</td></tr>
-          <tr><td><strong>Партнер / МСП</strong> (внешн.)</td><td>3 ак. ч.</td><td>DNS TXT, загрузка сборок, закрытые задачи Bug Bounty, отбор выпускников по портфолио</td><td>Цикл v1.0 -&gt; v1.1 + ре-тест</td></tr>
+          <tr><td>Разработка и перенос программного ядра</td><td class="num">900</td></tr>
+          <tr><td>Интеграция модулей и настройка ролей RBAC</td><td class="num">480</td></tr>
+          <tr><td>Диски, резервное копирование и сетевой контур</td><td class="num">360</td></tr>
+          <tr><td>Проверка безопасности и планы восстановления</td><td class="num">270</td></tr>
+          <tr><td>Обследование ОУ и разработка регламентов</td><td class="num">120</td></tr>
+          <tr><td>Учебные материалы и сценарии <code>blind_no_ai</code></td><td class="num">90</td></tr>
+          <tr><td>Нераспределённый резерв запуска</td><td class="num">180</td></tr>
+          <tr class="total-row"><td>Итого этап подготовки</td><td class="num">2 400</td></tr>
         </tbody>
       </table>
     </div>
-    <div class="s-foot"><span>Усиление ядра минимально: всего 4-7 штатных ставок к 3 году на весь регион</span><span>Слайд 6 из 10</span></div>
-  </section>
 
-  <!-- СЛАЙД 7: План внедрения (Roadmap) -->
-  <section class="slide">
-    <div class="s-top"><span>КИБЕРЩИТ-55 · ПОЭТАПНОЕ ВНЕДРЕНИЕ</span><span>ДОРОЖНАЯ КАРТА 2027-2030</span></div>
-    <div class="s-body">
-      <h2>Волновое внедрение по принципу Stage-Gate: 0 простоев для школ и вузов</h2>
-      <div class="grid-4">
-        <div class="card white" style="border-top:4px solid #55697D;">
-          <div class="pill" style="margin-bottom:8px;">Мес. 1-2 · Подготовка</div>
-          <div class="card-t">Ядро + ПМИ (24/24)</div>
-          <p class="card-p">Стойки ОмГТУ, локальная LLM и узлы KVM; доработка M1 и шлюзов; аттестация 152-ФЗ; 0 открытых ПДн вне ОУ.</p>
-        </div>
-        <div class="card white" style="border-top:4px solid #21262B;">
-          <div class="pill" style="margin-bottom:8px;">Мес. 3-6 · Волны 1-2</div>
-          <div class="card-t">3 -&gt; 15 ОУ и 60 L1</div>
-          <p class="card-p">Микро-пилот с A/B контролем без ИИ (4 нед.), далее 15 ОУ, 30 краш-тестов, «Антифишинг-32» и первые 10 МСП.</p>
-        </div>
-        <div class="card white" style="border-top:4px solid #1F4E79;">
-          <div class="pill" style="margin-bottom:8px;">Мес. 7-18 · Масштаб</div>
-          <div class="card-t">150+ ОУ · 32 района</div>
-          <p class="card-p">Миграция в ЦОД СНЦ ВВОД; СПО/ОмГТУ/СЦОС; контур ПП № 1522; 120 краш-тестов/год; 35 МСП; MTTR &lt;= 16 ч.</p>
-        </div>
-        <div class="card white" style="border-top:4px solid #166534;">
-          <div class="pill" style="margin-bottom:8px;">Мес. 19-36 · Зрелость</div>
-          <div class="card-t">100% ОУ + 50 МСП</div>
-          <p class="card-p">Полный охват ОУ/СПО, МИАЦ, ОЭЗ «Авангард»; &gt;= 250 стажеров/год; самоокупаемость и экспорт в СФО и РК.</p>
-        </div>
-      </div>
-      <div class="card accent">
-        <p class="card-p"><strong>Безопасный откат (Rollback):</strong> на любом этапе отключение коллектора M1 на стороне школы происходит за 5 минут и никак не влияет на работу сайта, почты или электронного дневника ОУ.</p>
-      </div>
-    </div>
-    <div class="s-foot"><span>Интеграция с графиком перехода на российское ПО по ПП РФ № 1522</span><span>Слайд 7 из 10</span></div>
-  </section>
-
-  <!-- СЛАЙД 8: Затраты и сравнение альтернатив -->
-  <section class="slide">
-    <div class="s-top"><span>КИБЕРЩИТ-55 · СМЕТА И ЭФФЕКТИВНОСТЬ ЗАТРАТ</span><span>CAPEX И СРАВНЕНИЕ ВАРИАНТОВ</span></div>
-    <div class="s-body">
-      <h2>Стоимость защиты 1 школы в 14 раз ниже найма штатного специалиста</h2>
-      <div class="grid-2">
-        <div class="card white">
-          <div class="card-t">Стартовый CAPEX внедрения: 4 307,6 тыс. ₽</div>
-          <table class="stbl" style="font-size:13px;">
-            <tbody>
-              <tr><td>Доработка M1-M7 и шлюзов 187-ФЗ/СЦОС</td><td class="num">1 666,0 тыс. ₽</td></tr>
-              <tr><td>Сервер локальной LLM + 2 узла полигона</td><td class="num">1 450,0 тыс. ₽</td></tr>
-              <tr><td>Аттестация 152-ФЗ, ПМИ и пуск 15 ОУ</td><td class="num">480,0 тыс. ₽</td></tr>
-              <tr><td>Курсы обучения 6 ролей и стендовые кейсы</td><td class="num">320,0 тыс. ₽</td></tr>
-              <tr><td>Резерв на риски внедрения (10%)</td><td class="num">391,6 тыс. ₽</td></tr>
-              <tr class="hi"><td>Итого (менее 2% гранта ОмГТУ «Топ-ИТ»)</td><td class="num">4 307,6 тыс. ₽</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="card white">
-          <div class="card-t">Сравнение удельных затрат на защиту 150 организаций (в год)</div>
-          <div class="bar-wrap" style="margin-top:14px;">
-            <div class="bar-row"><span><strong>Найм 0,5 ст. ИБ в ОУ</strong></span><div class="bar-track"><div class="bar-fill" style="width:100%;background:#991B1B;"></div></div><span><strong>70,2 млн ₽</strong></span></div>
-            <div class="bar-row"><span><strong>Коммерч. SOC/аудит</strong></span><div class="bar-track"><div class="bar-fill" style="width:36%;background:#5F666D;"></div></div><span><strong>25,2 млн ₽</strong></span></div>
-            <div class="bar-row"><span><strong>КиберЩит-55 (OPEX)</strong></span><div class="bar-track"><div class="bar-fill green" style="width:14%;"></div></div><span><strong>9,96 млн ₽</strong></span></div>
-          </div>
-          <div class="card accent" style="margin-top:18px;padding:12px 14px;">
-            <p class="card-p"><strong>Экономика масштаба:</strong> 66,4 тыс. ₽/год на одну школу (5,5 тыс. ₽/мес) при использовании открытых сканеров (0 ₽ лицензий) и бесплатных стажировочных смен.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="s-foot"><span>Со стороны школ и колледжей (ОУ) капитальные затраты = 0 ₽</span><span>Слайд 8 из 10</span></div>
-  </section>
-
-  <!-- СЛАЙД 9: Финансовая модель и ROI -->
-  <section class="slide">
-    <div class="s-top"><span>КИБЕРЩИТ-55 · ФИНАНСОВОЕ ОБОСНОВАНИЕ</span><span>ОКУПАЕМОСТЬ И САМООБЕСПЕЧЕНИЕ</span></div>
-    <div class="s-body">
-      <h2>Проект окупается за 14,6 месяца и полностью выходит на B2B-самоокупаемость к 3-му году</h2>
-      <table class="stbl">
+    <div class="card">
+      <div class="card-title">Сопровождение пилота 2027 года (15 ОУ) <span class="tag red">2 400 тыс. ₽</span></div>
+      <table class="stbl" style="margin-top: 4px;">
         <thead>
-          <tr><th>Показатель (тыс. ₽)</th><th class="num">Год 0 (Пуск)</th><th class="num">Год 1 (15 ОУ)</th><th class="num">Год 2 (150 ОУ)</th><th class="num">Год 3 (100% + СФО)</th></tr>
+          <tr><th>Статья расходов</th><th class="num">Сумма, тыс. ₽</th></tr>
         </thead>
         <tbody>
-          <tr><td>Затраты проекта (CAPEX + OPEX с ФОТ 30,2%)</td><td class="num">-4 307,6</td><td class="num">-5 948,4</td><td class="num">-9 964,2</td><td class="num">-13 459,2</td></tr>
-          <tr><td>Прямая выручка B2B (10 -&gt; 35 -&gt; 50 МСП x 18 тыс./мес + NDA-тесты)</td><td class="num">0,0</td><td class="num">1 680,0</td><td class="num">9 720,0</td><td class="num">14 400,0</td></tr>
-          <tr><td>Соц.-экон. эффект (экономия аудита ОУ + онбординг 6м-&gt;3н + ущерб)</td><td class="num">0,0</td><td class="num">4 550,0</td><td class="num">18 600,0</td><td class="num">38 800,0</td></tr>
-          <tr class="hi"><td>Покрытие OPEX коммерческой выручкой (самоокупаемость)</td><td class="num">-</td><td class="num">28,2%</td><td class="num">97,5%</td><td class="num">107,0% (+940,8)</td></tr>
-          <tr class="hi"><td>Накопленный социально-экономический баланс</td><td class="num">-4 307,6</td><td class="num">-4 026,0</td><td class="num">+14 329,8</td><td class="num">+54 070,6</td></tr>
+          <tr><td>Сопровождение и дежурная эксплуатация</td><td class="num">600</td></tr>
+          <tr><td>Оплата работы наставников L2</td><td class="num">540</td></tr>
+          <tr><td>Координация подключённых учреждений ОУ</td><td class="num">360</td></tr>
+          <tr><td>Размещение инфраструктуры и резервные копии</td><td class="num">300</td></tr>
+          <tr><td>Подключение 15 учреждений (Волны 1 и 2)</td><td class="num">240</td></tr>
+          <tr><td>Обучение ролей и проведение зачётов</td><td class="num">180</td></tr>
+          <tr><td>Резерв пилотного года</td><td class="num">180</td></tr>
+          <tr class="total-row"><td>Итого пилот 2027 года</td><td class="num">2 400</td></tr>
         </tbody>
       </table>
-      <div class="grid-3">
-        <div class="card"><div class="big-num green">+33,3 млн ₽</div><div class="card-p">NPV за 3 года при жесткой ставке дисконтирования 18%</div></div>
-        <div class="card"><div class="big-num blue">178,5%</div><div class="card-p">Внутренняя норма доходности (IRR) с учетом регионального эффекта</div></div>
-        <div class="card"><div class="big-num">14,6 мес.</div><div class="card-p">Полная окупаемость (при пессимизме -30% - менее 21 мес.)</div></div>
-      </div>
     </div>
-    <div class="s-foot"><span>Аудит финансов сверен с квотой &gt;= 40 МСП из Модуля Б</span><span>Слайд 9 из 10</span></div>
-  </section>
+  </div>
 
-  <!-- СЛАЙД 10: Призыв к действию / Решение для руководства -->
-  <section class="slide dark">
-    <div class="s-top"><span>КИБЕРЩИТ-55 · УПРАВЛЕНЧЕСКОЕ РЕШЕНИЕ</span><span>ГОТОВНОСТЬ К СТАРТУ</span></div>
-    <div class="s-body">
-      <h2>Запрос к руководству: утвердить 4-недельный пилот Волны 1 на базе стенда ОмГТУ</h2>
-      <div class="grid-2">
-        <div class="card">
-          <div class="card-t">Что уже есть для мгновенного старта</div>
-          <ul class="clean" style="color:#D0D4D9;">
-            <li>Выделенная база гранта «Топ-ИТ» (ОмГТУ), кампус «Школа 21» и полигон OmCTF.</li>
-            <li>Спроектированная схема из 23 таблиц БД, ГОСТ-ТЗ и 24 тест-кейса приемки T01-T24.</li>
-            <li>Работающий прототип и онлайн-стенд с RBAC, SHA-256 и интеграцией ИИ.</li>
-          </ul>
+  <div class="footer">
+    <span>Общие затраты за 4 года (старт + эксплуатация + дооснащение 2028-2030): 32,40 млн ₽</span>
+    <span>Слайд 6 / 10</span>
+  </div>
+</section>
+
+<!-- СЛАЙД 7: Финансовая модель (OPEX, доходы и экономия) -->
+<section class="slide">
+  <div class="topbar">
+    <div class="brand"><span class="dot-accent"></span> ФИНАНСОВАЯ МОДЕЛЬ 2027 - 2030</div>
+    <div>БЕЗ ДВОЙНОГО СЧЁТА · СТАВКА 12%</div>
+  </div>
+  <div class="h1">Разделение бюджетного финансирования и экономического эффекта региона</div>
+  <div class="lead">МСП-подписки (10 тыс. ₽/мес) покрывают 20,7% общих затрат (6,72 из 32,40 млн ₽). Главный эффект даёт высвобождение времени ИТ-специалистов ОУ (32,688 млн ₽).</div>
+
+  <div class="grid-3" style="margin-bottom: 12px;">
+    <div class="card" style="padding: 12px 16px;">
+      <div class="kpi-lbl">Совокупные затраты (2027-2030)</div>
+      <div class="big-num">32,40 млн ₽</div>
+      <div class="muted">2,4 старт + 30,0 млн ₽ OPEX и доп. оснащение</div>
+    </div>
+    <div class="card" style="padding: 12px 16px;">
+      <div class="kpi-lbl">Потребность в бюджете / госзаказе</div>
+      <div class="big-num red">25,68 млн ₽</div>
+      <div class="muted">32,40 - 6,72 млн ₽ МСП (в 2028 г. нужно 7,68 млн ₽)</div>
+    </div>
+    <div class="card highlight" style="padding: 12px 16px;">
+      <div class="kpi-lbl">Совокупный экономический эффект</div>
+      <div class="big-num">39,408 млн ₽</div>
+      <div class="muted">32,688 млн ₽ экономия ОУ (43 584 ч) + 6,72 млн ₽ МСП</div>
+    </div>
+  </div>
+
+  <div class="card" style="flex: 1; padding: 13px 16px;">
+    <table class="stbl">
+      <thead>
+        <tr>
+          <th>Статья финансовой модели, тыс. ₽</th>
+          <th class="num">Старт</th>
+          <th class="num">2027</th>
+          <th class="num">2028</th>
+          <th class="num">2029</th>
+          <th class="num">2030</th>
+          <th class="num">Итого</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Операционный лимит (OPEX) + подготовка</td>
+          <td class="num">2 400</td>
+          <td class="num">2 400</td>
+          <td class="num">7 200</td>
+          <td class="num">8 400</td>
+          <td class="num">9 600</td>
+          <td class="num">30 000</td>
+        </tr>
+        <tr>
+          <td>Дополнительное оснащение серверов</td>
+          <td class="num">0</td>
+          <td class="num">0</td>
+          <td class="num">1 200</td>
+          <td class="num">600</td>
+          <td class="num">600</td>
+          <td class="num">2 400</td>
+        </tr>
+        <tr>
+          <td><strong>Всего затраты периода</strong></td>
+          <td class="num"><strong>2 400</strong></td>
+          <td class="num"><strong>2 400</strong></td>
+          <td class="num"><strong>8 400</strong></td>
+          <td class="num"><strong>9 000</strong></td>
+          <td class="num"><strong>10 200</strong></td>
+          <td class="num"><strong>32 400</strong></td>
+        </tr>
+        <tr>
+          <td>Выручка от МСП (40 × 10 тыс. ₽/мес к 2030 г.)</td>
+          <td class="num">0</td>
+          <td class="num">0</td>
+          <td class="num">720</td>
+          <td class="num">2 160</td>
+          <td class="num">3 840</td>
+          <td class="num">6 720</td>
+        </tr>
+        <tr>
+          <td>Экономия труда ОУ (8 ч/мес × 750 ₽/ч)</td>
+          <td class="num">0</td>
+          <td class="num">648</td>
+          <td class="num">6 120</td>
+          <td class="num">11 880</td>
+          <td class="num">14 040</td>
+          <td class="num">32 688</td>
+        </tr>
+        <tr class="total-row">
+          <td>Чистый экономический эффект</td>
+          <td class="num">-2 400</td>
+          <td class="num">-1 752</td>
+          <td class="num">-1 560</td>
+          <td class="num">+5 040</td>
+          <td class="num">+7 680</td>
+          <td class="num">+7 008</td>
+        </tr>
+        <tr>
+          <td>Нарастающий чистый экономический итог</td>
+          <td class="num">-2 400</td>
+          <td class="num">-4 152</td>
+          <td class="num">-5 712</td>
+          <td class="num">-672</td>
+          <td class="num"><strong>+7 008</strong></td>
+          <td class="num"><strong>NPV +3,26M</strong></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="footer">
+    <span>Предотвращённый киберущерб и трудоустройство студентов в NPV умышленно не монетизированы (консервативный расчёт)</span>
+    <span>Слайд 7 / 10</span>
+  </div>
+</section>
+
+<!-- СЛАЙД 8: Чувствительность, риски и точка безубыточности -->
+<section class="slide">
+  <div class="topbar">
+    <div class="brand"><span class="dot-accent"></span> АНАЛИЗ ЧУВСТВИТЕЛЬНОСТИ И УПРАВЛЕНИЕ РИСКАМИ</div>
+    <div>ГРАНИЦА БЕЗУБЫТОЧНОСТИ NPV = 0</div>
+  </div>
+  <div class="h1">Запас прочности: порог 6,86 ч/мес экономии и +13,5% по затратам</div>
+  <div class="lead">Каждый 1 час экономии на ОУ в месяц меняет NPV (12%) на +2,855 млн ₽. Поэтому в октябре 2027 г. экономия 8 ч/мес должна подтверждаться замером.</div>
+
+  <div class="grid-2" style="flex: 1;">
+    <div class="card">
+      <div class="card-title">Сценарии чувствительности NPV (при ставке 12%)</div>
+      <div class="bar-wrap" style="margin-top: 8px; gap: 11px;">
+        <div class="bar-row">
+          <span>Оптимистичный (10 ч/мес)</span>
+          <div class="bar-track"><div class="bar-fill green" style="width: 100%;"></div></div>
+          <span class="num"><strong>+8,97 млн ₽</strong></span>
         </div>
-        <div class="card">
-          <div class="card-t">Что требуется от руководства сейчас</div>
-          <ul class="clean" style="color:#D0D4D9;">
-            <li>Утвердить перечень 3 пилотных ОУ (включая ОУ-015) и приказ по Волне 1.</li>
-            <li>Согласовать стартовый лимит <strong>4,31 млн ₽</strong> из программы «Топ-ИТ» под жесткие KPI приемки.</li>
-            <li>Через 4 недели получить измеренный отчет A/B (MTTR, 2FA, нагрузка L2) для выхода на 150 ОУ.</li>
-          </ul>
+        <div class="bar-row">
+          <span><strong>Базовый (8 ч/мес + МСП)</strong></span>
+          <div class="bar-track"><div class="bar-fill" style="width: 55%;"></div></div>
+          <span class="num"><strong>+3,26 млн ₽</strong></span>
+        </div>
+        <div class="bar-row">
+          <span>Порог с МСП (6,86 ч/мес)</span>
+          <div class="bar-track"><div class="bar-fill" style="width: 24%;"></div></div>
+          <span class="num">0,00 млн ₽</span>
+        </div>
+        <div class="bar-row">
+          <span>Консервативный (6 ч/мес)</span>
+          <div class="bar-track"><div class="bar-fill red" style="width: 28%;"></div></div>
+          <span class="num">-2,45 млн ₽</span>
+        </div>
+        <div class="bar-row">
+          <span>Без МСП-подписок (0 ₽)</span>
+          <div class="bar-track"><div class="bar-fill red" style="width: 22%;"></div></div>
+          <span class="num">-1,27 млн ₽</span>
+        </div>
+        <div class="bar-row">
+          <span>Худший стресс (6ч +15% затр.)</span>
+          <div class="bar-track"><div class="bar-fill red" style="width: 85%;"></div></div>
+          <span class="num"><strong>-8,34 млн ₽</strong></span>
         </div>
       </div>
-      <div class="card" style="background:#181C20;border-color:#55697D;">
-        <p class="card-p"><strong>Готовы к вопросам жюри и демонстрации онлайн-стенда:</strong> https://cybershield-55-production.up.railway.app/ · Команда № 01 («Цифровая трансформация», Омск, 2026).</p>
+      <div class="muted" style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #e6e9f0;">
+        Порог безубыточности без МСП - <strong>8,45 ч/мес</strong>. Максимальный допустимый рост затрат при базовой экономии - <strong>+13,5%</strong>.
       </div>
     </div>
-    <div class="s-foot"><span>Спасибо за внимание!</span><span>Слайд 10 из 10</span></div>
-  </section>
+
+    <div class="card">
+      <div class="card-title">Ключевые риски внедрения и стоп-правила</div>
+      <ul class="clean" style="gap: 9px; margin-top: 4px;">
+        <li><strong>Нехватка регионального финансирования на 2028 г. (7,68 млн ₽):</strong> расширение на 150 ОУ блокируется на октябрьском гейте, пока не подтверждён источник бюджета.</li>
+        <li><strong>Дефицит наставников L2 при росте групп:</strong> ограничение нагрузки 5 ч/нед на 1 L2; при параллельной работе 3 смен в Волне 2 привлекается минимум 4 наставника.</li>
+        <li><strong>Галлюцинации ИИ или слепая вера стажёров:</strong> правило 0 критических пропусков в выборке L2, стоп-кран фонового автозакрытия и обязательный зачёт <code>blind_no_ai</code>.</li>
+        <li><strong>Снижение экономии ОУ ниже 6,9 ч/мес:</strong> обязательный хронометраж на контрольной группе в 2027 г. и авто-маршрутизация типовых инцидентов.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>ROI по суммарному эффекту: 21,6% (+7,008 / 32,400 млн ₽) · Экономическая окупаемость достигается через ~1,05 мес. работы в 2030 г.</span>
+    <span>Слайд 8 / 10</span>
+  </div>
+</section>
+
+<!-- СЛАЙД 9: Система метрик и отслеживание эффекта -->
+<section class="slide">
+  <div class="topbar">
+    <div class="brand"><span class="dot-accent"></span> СИСТЕМА KPI И КОНТРОЛЬ ЭФФЕКТА</div>
+    <div>СВЯЗЬ ПРОЦЕССОВ С БИЗНЕС-МЕТРИКАМИ</div>
+  </div>
+  <div class="h1">Измеряемые показатели перехода к целевой модели до 2030 года</div>
+  <div class="lead">Каждый контур «КиберЩит-55» отслеживается в режиме реального времени без смешения с недоказанной монетизацией.</div>
+
+  <div class="grid-3" style="flex: 1;">
+    <div class="card">
+      <div class="card-title">1. Защита ОУ (AI-SOC) <span class="tag">Процесс и сервис</span></div>
+      <ul class="clean" style="gap: 8px; margin-top: 6px;">
+        <li><strong>MTTR инцидентов:</strong> с 48 ч до <strong>&lt;= 24 ч</strong> (пилот) и <strong>&lt;= 16 ч</strong> (с 2028 г.).</li>
+        <li><strong>Фильтрация шума ИИ:</strong> <strong>>= 85%</strong> при <strong>0</strong> критических пропусков на выборке L2.</li>
+        <li><strong>Ложные тревоги Canary:</strong> не более <strong>1%</strong>.</li>
+        <li><strong>Уязвимость к фишингу:</strong> снижение кликов на <strong>65%</strong> (с 20% до 7%) и <strong>100% 2FA</strong>.</li>
+        <li><strong>Высвобождение времени ОУ:</strong> целевые <strong>8 ч/мес</strong> (стоп-порог >= 6,9 ч/мес).</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="card-title">2. Полигон и кадры <span class="tag red">Продукты и рынок</span></div>
+      <ul class="clean" style="gap: 8px; margin-top: 6px;">
+        <li><strong>Аудиты сборок SHA-256:</strong> <strong>30</strong> проверок (2027) -> <strong>120/год</strong> (2028-2030).</li>
+        <li><strong>Киберпаспорта:</strong> <strong>>= 90 шт./год</strong> начиная с 2028 г. (только после ре-теста).</li>
+        <li><strong>Подготовка специалистов:</strong> до <strong>>= 250 выпускников/год</strong> к 2030 г. (295 вх. в 15 группах).</li>
+        <li><strong>Независимый зачёт L1:</strong> <strong>>= 85%</strong> сдают <code>blind_no_ai</code> на >= 5/6 без крит. ошибок.</li>
+        <li><strong>Трудоустройство в регионе:</strong> целевой ориентир <strong>>= 85%</strong>.</li>
+      </ul>
+    </div>
+
+    <div class="card highlight">
+      <div class="card-title">3. Финансовый контроль <span class="tag red">Учёт и отчёт</span></div>
+      <ul class="clean" style="gap: 8px; margin-top: 6px; color: #eef1f7;">
+        <li><strong>Лимиты OPEX:</strong> 2,40 / 7,20 / 8,40 / 9,60 млн ₽ в постоянных ценах дек. 2026.</li>
+        <li><strong>Покрытие затрат МСП:</strong> рост с 0% (2027) до <strong>37,6%</strong> в 2030 г. (3,84 из 10,20 млн ₽).</li>
+        <li><strong>Средний результат:</strong> <strong>6,72 млн ₽</strong> МСП-выручки за 4 года (20,7% всех затрат).</li>
+        <li><strong>Эффект на рубль затрат:</strong> <strong>ROI 21,6%</strong> и <strong>NPV +3,26 млн ₽</strong> при ставке 12%.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Показатели фиксируются на контрольных точках: приёмка 2-го транша (Q1 2027), октябрь 2027 (после 6 мес.), годовые отчёты 2028-2030</span>
+    <span>Слайд 9 / 10</span>
+  </div>
+</section>
+
+<!-- СЛАЙД 10: Паспорт проекта и управленческое решение -->
+<section class="slide dark">
+  <div class="topbar">
+    <div class="brand"><span class="dot-accent"></span> ПАСПОРТ ПРОЕКТА И УПРАВЛЕНЧЕСКОЕ РЕШЕНИЕ</div>
+    <div>РЕШЕНИЕ НА УТВЕРЖДЕНИЕ · КОМАНДА № 01</div>
+  </div>
+  <div class="h1" style="margin-bottom: 10px;">Управляемый старт в 2027 году с жёсткой приёмкой каждого этапа</div>
+  <div class="lead" style="margin-bottom: 14px;">Паспорт проекта объединяет результаты модулей А-Д в единую поэтапную программу запуска для Омской области.</div>
+
+  <div class="grid-2" style="flex: 1;">
+    <div class="card dark-card">
+      <div class="card-title">Сводный паспорт проекта «КиберЩит-55»</div>
+      <ul class="clean" style="gap: 8px; margin-top: 4px;">
+        <li><strong>Масштаб:</strong> от 3 ОУ в апреле 2027 г. и 15 ОУ к осени 2027 г. до <strong>210 ОУ</strong>, <strong>40 МСП</strong> и <strong>>= 250 выпускников/год</strong> в 2030 г.</li>
+        <li><strong>Архитектура:</strong> региональный AI-SOC + Полигон с неизменяемым SHA-256 + Биржа (лимит 2 слота / 24 ч) + Аттестация <code>blind_no_ai</code>.</li>
+        <li><strong>Бюджет старта и пилота 2027:</strong> <strong>4,80 млн ₽</strong> (2,40 + 2,40 млн ₽); 4-летние затраты <strong>32,40 млн ₽</strong>, потребность в региональном финансировании <strong>25,68 млн ₽</strong>.</li>
+        <li><strong>Эффект (r = 12%):</strong> <strong>NPV +3,26 млн ₽</strong>, <strong>ROI 21,6%</strong>, порог экономии ОУ <strong>6,86 ч/мес</strong> при плановой выручке МСП <strong>6,72 млн ₽</strong>.</li>
+      </ul>
+    </div>
+
+    <div class="card dark-card" style="border-color: rgba(239, 62, 44, 0.55); background: rgba(239, 62, 44, 0.08);">
+      <div class="card-title" style="color: #ffffff;">Запрашиваемое решение на сейчас <span class="tag red">3 шага</span></div>
+      <ul class="clean" style="gap: 9px; margin-top: 4px; color: #f2f4f8;">
+        <li><strong>1. Открыть лимит 2,40 млн ₽</strong> на этап подготовки и перенос платформы на региональные мощности (до 4 недель).</li>
+        <li><strong>2. Зарезервировать до 2,40 млн ₽</strong> на пилот 2027 года (2-й транш выделяется только после PASS тестов <code>T01-T24</code>, мутационных тестов <code>T01-T10</code> и 0 критических уязвимостей).</li>
+        <li><strong>3. Назначить гейт в октябре 2027 г.:</strong> после 6 месяцев пилота проверить MTTR &lt;= 24 ч, нагрузку L2 и подтвердить источник финансирования 2028 г. (7,68 млн ₽) перед масштабированием до 150 ОУ.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card dark-card" style="margin-top: 12px; padding: 11px 16px; flex-direction: row; justify-content: space-between; align-items: center;">
+    <span style="font-size: 13px;"><strong>Команда № 01:</strong> Михаил Полунин (лидер), Иван Бичун, Софья Пархоменко, Анастасия Белорусова</span>
+    <span style="font-size: 12.5px; color: #9fc0ff;">Прототип и стенд: https://cybershield-55-production.up.railway.app/</span>
+  </div>
+
+  <div class="footer">
+    <span>Готовы ответить на вопросы комиссии · КиберЩит-55</span>
+    <span>Слайд 10 / 10</span>
+  </div>
+</section>
 
 </body>
 </html>
