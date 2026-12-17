@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>01-PROJECT · Паспорт проекта и план внедрения «КиберЩит-55»</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 13mm 14mm 14mm 16mm;
+      @top-left {
+        content: "Команда № 01 · Модуль Е «Внедрение» · Паспорт проекта «КиберЩит-55»";
+        font-family: "Golos Text", "DejaVu Sans", Arial, sans-serif;
+        font-size: 8pt;
+        color: #5F666D;
+      }
+      @top-right {
+        content: "Омская область, 2026";
+        font-family: "Golos Text", "DejaVu Sans", Arial, sans-serif;
+        font-size: 8pt;
+        color: #5F666D;
+      }
+      @bottom-left {
+        content: "Чемпионат «iТИгры 2026» · Цифровая трансформация · 01-PROJECT.pdf";
+        font-family: "Golos Text", "DejaVu Sans", Arial, sans-serif;
+        font-size: 8pt;
+        color: #5F666D;
+      }
+      @bottom-right {
+        content: "Стр. " counter(page) " из " counter(pages);
+        font-family: "Golos Text", "DejaVu Sans", Arial, sans-serif;
+        font-size: 8pt;
+        font-weight: 600;
+        color: #21262B;
+      }
+    }
+    @page :first {
+      @top-left { content: none; }
+      @top-right { content: none; }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Golos Text", "DejaVu Sans", Arial, sans-serif;
+      color: #21262B;
+      font-size: 9.2pt;
+      line-height: 1.42;
+      font-variant-numeric: tabular-nums;
+    }
+    h1 { font-size: 16.5pt; margin: 0 0 6px; letter-spacing: -0.02em; color: #11151C; }
+    h2 {
+      font-size: 11.8pt;
+      margin: 14px 0 7px;
+      padding-bottom: 3px;
+      border-bottom: 1.5px solid #21262B;
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+    h3 {
+      font-size: 10pt;
+      margin: 9px 0 4px;
+      color: #1F4E79;
+      page-break-after: avoid;
+      break-after: avoid;
+    }
+    p { margin: 0 0 6px; }
+    ul, ol { margin: 3px 0 7px 17px; padding: 0; }
+    li { margin-bottom: 2px; }
+    code {
+      font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+      font-size: 8.2pt;
+      background: #F1F1F2;
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+    .cover-banner {
+      border: 1.5px solid #21262B;
+      border-radius: 8px;
+      background: #F8F8F9;
+      padding: 12px 15px;
+      margin-bottom: 10px;
+    }
+    .cover-kicker {
+      font-size: 8.4pt;
+      font-weight: 700;
+      color: #55697D;
+      letter-spacing: 0.03em;
+      margin-bottom: 4px;
+    }
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 8px 0 10px;
+      page-break-inside: avoid;
+    }
+    .kpi-card {
+      border: 1px solid #C8CACD;
+      border-radius: 6px;
+      background: #FFFFFF;
+      padding: 7px 9px;
+    }
+    .kpi-val { font-size: 12.5pt; font-weight: 700; color: #11151C; line-height: 1.15; }
+    .kpi-lbl { font-size: 7.8pt; color: #5F666D; margin-top: 2px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 5px 0 9px;
+      font-size: 8.3pt;
+      page-break-inside: avoid;
+    }
+    .allow-break { page-break-inside: auto; }
+    tr { page-break-inside: avoid; }
+    th, td {
+      border: 1px solid #BFC2C7;
+      padding: 4px 6px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #E6E7E9; font-weight: 600; color: #11151C; }
+    .num { text-align: right; white-space: nowrap; }
+    .tot-row td { background: #F1F1F2; font-weight: 700; }
+    .callout {
+      border-left: 3px solid #55697D;
+      background: #F4F5F7;
+      padding: 7px 10px;
+      margin: 7px 0;
+      font-size: 8.7pt;
+      page-break-inside: avoid;
+    }
+    .fig-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 6px 0 8px;
+      page-break-inside: avoid;
+    }
+    .fig-box {
+      border: 1px solid #C8CACD;
+      border-radius: 6px;
+      padding: 5px;
+      text-align: center;
+      background: #FFFFFF;
+    }
+    .fig-box img { width: 100%; border-radius: 4px; border: 1px solid #E2E4E7; }
+    .fig-cap { font-size: 7.6pt; color: #5F666D; margin-top: 3px; }
+    .page-break { page-break-before: always; break-before: page; }
+  </style>
+</head>
+<body>
+
+  <div class="cover-banner">
+    <div class="cover-kicker">ЧЕМПИОНАТ «iТИгры 2026» · КОМПЕТЕНЦИЯ «ЦИФРОВАЯ ТРАНСФОРМАЦИЯ» · МОДУЛЬ Е «ВНЕДРЕНИЕ»</div>
+    <h1>Сборный документ и Паспорт проекта цифровой трансформации «КиберЩит-55»</h1>
+    <p style="margin:0;color:#42484F;">План внедрения, программа обучения ролевых групп, расчет затрат, 3-летняя финансовая модель, экономические метрики эффекта и агрегированные итоги Модулей А-Д.</p>
+  </div>
+
+  <div class="kpi-strip">
+    <div class="kpi-card">
+      <div class="kpi-val">4 307,6 тыс. ₽</div>
+      <div class="kpi-lbl">Стартовый CAPEX (&lt; 2% гранта «Топ-ИТ», 0 ₽ от школ)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-val">14,6 мес.</div>
+      <div class="kpi-lbl">Окупаемость по совокупному эффекту (Payback)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-val">+33,30 млн ₽</div>
+      <div class="kpi-lbl">Чистый дисконтированный доход NPV (3 г., WACC 18%)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-val">107,0%</div>
+      <div class="kpi-lbl">Самоокупаемость OPEX B2B-сервисами к 3 году</div>
+    </div>
+  </div>
+
+  <h2>1. Паспорт проекта цифровой трансформации «КиберЩит-55»</h2>
+  <table>
+    <tbody>
+      <tr><th style="width:27%;">Наименование и шифр проекта</th><td>Региональная платформа совместного ИБ-мониторинга, открытого полигона тестирования и практической подготовки кадров «КиберЩит-55» (версия 2026-2030, команда № 01).</td></tr>
+      <tr><th>Регион и ключевая проблема AS-IS</th><td>Омская область (г. Омск и 32 муниципальных района). Доля ИТ-преступлений в тяжкой и особо тяжкой преступности достигла 58,2%; MTTR ~48 ч; охват 2FA в ОУ &lt; 30% (в ОУ-015 база 26%, клики по фишингу 20,0%); 0 штатных ставок ИБ в школах; отток трудоспособных кадров -206,5 тыс. чел. и онбординг выпускников 6 месяцев.</td></tr>
+      <tr><th>Оператор, координаторы и база</th><td><strong>Оператор:</strong> межинституциональный центр при опорном вузе <strong>ОмГТУ</strong> (грант «Топ-ИТ» &gt; 239 млн руб.) и <strong>ОмГУ им. Ф.М. Достоевского</strong>, смены в кампусе <strong>«Школа 21»</strong> и ЦОПП, полигон «OmCTF: Киберкрепость». <strong>Координаторы:</strong> Минцифры и Минобр Омской области. <strong>Партнеры:</strong> Ассоциация «Омская цифра», ОЭЗ «Авангард».</td></tr>
+      <tr><th>Главная цель (SMART-E)</th><td>Развернуть на стенде ОмГТУ (пилот) и кластере ЦОД СНЦ ВВОД (&gt;= 1 ПФЛОПС, масштаб) платформу «КиберЩит-55», обеспечив к декабрю 2028 г. постоянный мониторинг &gt;= 150 организаций (ОУ/СПО/МСУ), &gt;= 120 краш-тестов/год с выдачей &gt;= 90 «КиберПаспортов», снижение MTTR в 3 раза (с 48 до &lt;= 16 ч) и выпуск &gt;= 250 подготовленных стажеров/год к 2030 г. без передачи ПДн и кода во внешние облака.</td></tr>
+      <tr><th>Дерево целей (П1-П3) и задач (З1-З6)</th><td><strong>П1 (Защита ОУ и МСУ):</strong> З1. Co-Managed мониторинг (Ступень 0/1, Canary) + З2. «Антифишинг-32» и контроль 2FA.<br><strong>П2 (Полигон и кадры):</strong> З3. OmCTF-Sandbox и «КиберПаспорт» + З4. Смены L1 и Цифровое портфолио.<br><strong>П3 (Суверенный ИИ и экономика):</strong> З5. Локальные Red/Blue-агенты, КриптоРентген и Zero-to-Fix + З6. Матрица смен, шлюз 187-ФЗ и подписки МСП (&gt;= 40).</td></tr>
+      <tr><th>Сроки и этапы реализации</th><td><strong>Этап 1 (Пилот, 2026-2027):</strong> Волна 1 (4 нед., 3 ОУ, 20 стажеров L1, A/B-контроль без ИИ) и Волна 2 (мес. 2-6, 15 ОУ, 60 стажеров в 3 сменах, 30 краш-тестов). <strong>Этап 2 (Масштаб, 2027-2028):</strong> &gt;= 150 ОУ/32 района, перенос на СНЦ ВВОД. <strong>Этап 3 (Зрелость, 2029-2030):</strong> 100% ОУ/СПО, &gt;= 40-50 МСП, МИАЦ, тираж в СФО/РК.</td></tr>
+      <tr><th>Целевые эффекты и KPI (AS-IS -&gt; TO-BE)</th><td>Охват ОУ: 0 -&gt; 150+ (2028) -&gt; 100% (2030); MTTR: 48 ч -&gt; &lt;= 16 ч; 2FA: &lt;30% -&gt; 100% (ОУ-015: 26% -&gt; 91%); клики фишинга: -65% (20% -&gt; 7%); отсев фона ИИ &gt;= 85% (стоп-кран 0 крит. пропусков); краш-тесты &gt;= 120/год; онбординг: 6 мес. -&gt; 3 нед.; найм в регионе &gt;= 85%; нагрузка L2 &lt;= 15 мин/инц. и &lt;= 5 ч/нед. на смену 20 L1.</td></tr>
+      <tr><th>Стек и соответствие НПА</th><td>Astra Linux Server / РЕД ОС, PostgreSQL 16 (23 табл. 3НФ), Kaspersky KUMA (резерв Wazuh), OWASP Dependency-Track + Semgrep + Promptfoo (0 руб. лицензий), KVM/Rootless Podman (<code>--network none</code>), локальная 7B-14B LLM; соответствие 152-ФЗ, 187-ФЗ, Указам № 250/166, ПП РФ № 1522, приказам ФСТЭК № 21/17/117/239, СанПиН 1.2.3685-21.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2. Агрегированные результаты работ по Модулям А-Д</h2>
+  <p>Проект прошел полный сквозной цикл инженерного проектирования, моделирования, регламентации и программной прототипизации:</p>
+  <table class="allow-break">
+    <thead>
+      <tr><th style="width:14%;">Модуль</th><th style="width:30%;">Ключевые артефакты команды № 01</th><th style="width:56%;">Подтвержденный практический результат</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>А. Анализ</strong><br><code>01. Модуль А.pdf</code></td><td>Карта угроз, 32-районный контекст, анализ стратегий СЭР-2030 и ЦТ-2030, база кадрового разрыва.</td><td>Обоснован фокус на сочетании защиты ОУ (0 ставок ИБ в школах) и практико-ориентированной подготовки &gt;70 тыс. студентов вузов и 58 тыс. СПО.</td></tr>
+      <tr><td><strong>Б. Проектирование</strong><br><code>01-02.pdf</code></td><td>SWOT, PEST, дерево SMART-E (Ц0, П1-П3, З1-З6), <strong>IDEF0</strong> (A-0, A0), <strong>3 BPMN 2.0</strong> (AS-IS + 2 TO-BE), оргструктура, <strong>12 ролей + RACI</strong>.</td><td>Спроектирована матрично-проектная модель смен L1/L2 с жестким отделением школьного трека, маскированием ПДн у источника (M1) и единственной подписью L2.</td></tr>
+      <tr><td><strong>В. Моделирование</strong><br><code>01.03.pdf</code></td><td><strong>9 UML 2.5.1 диаграмм</strong> 6 типов (Component, Deployment, 2 Use Case, 2 Class, 2 Sequence, 2 State Machine), <strong>ERD PostgreSQL (23 табл. 3НФ)</strong>, <strong>10 экранов МДО</strong>, 10 моделей-тестов.</td><td>Закреплена архитектура M1-M7, 9 ролей БД / 6 профилей UI, цикл сборки v1.2-&gt;v1.3 по SHA-256 и режим контрольной оценки <code>blind_no_ai</code>.</td></tr>
+      <tr><td><strong>Г. Документирование</strong><br><code>01-04.pdf</code></td><td>ТЗ по <strong>ГОСТ 19.201-78</strong>, ПМИ (<strong>24 тест-кейса T01-T24</strong>), Инструкция пользователя + FAQ + НПА/ОТ/экология, схема БД <code>schema_pg.sql</code> и сборка клиента.</td><td>Зафиксированы стоп-кран <code>event_review</code>, лимит биржи &lt;= 2 слота по 24 ч, <code>RPO &lt;= 1 ч / RTO &lt;= 4 ч</code>, дедупликация <code>message_id</code> и 20% сверка L2-2.</td></tr>
+      <tr><td><strong>Д. Разработка</strong><br><code>01-PO.zip</code><br><code>01-04.pdf</code></td><td>Автономный Python/SQLite сервер (0 внешних зависимостей), Workbench UI, 128 компаний ИНН <code>55*</code>, календарь Приложения 1, автотесты, стенд на Railway + <code>Polza AI</code>.</td><td>Реализованы 5 ролей с RBAC, нормализованный рейтинг 0-100, побайтовый SHA-256, сквозная метрика <code>cyber_mentorship</code>, автосинхронизация и живой онлайн-стенд.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="fig-grid">
+    <div class="fig-box">
+      <img src="../screens/03_intern_w1_code_diff.png" alt="Среда W1 аудит и патч" />
+      <div class="fig-cap">Прототип Модуля Д: рабочая среда W1 (аудит сборки v1.2, дифф патча, PoC).</div>
+    </div>
+    <div class="fig-box">
+      <img src="../screens/12_polza_ai_calendar_navigator.png" alt="AI-навигатор и календарь" />
+      <div class="fig-cap">Живой стенд (Railway + Polza AI): календарь ИТ-образования и ТОП-10 компаний.</div>
+    </div>
+  </div>
+
+  <div class="page-break"></div>
+
+  <h2>3. План внедрения нового решения и перестраиваемых процессов</h2>
+  <p>Внедрение выстроено по поэтапной волновой модели (Stage-Gate), исключающей остановку учебного процесса в школах/вузах и передачу необезличенных данных до аттестации шлюзов защиты.</p>
+  <table class="allow-break">
+    <thead>
+      <tr><th style="width:15%;">Этап / период</th><th style="width:28%;">Ключевые работы по процессу и ПО</th><th style="width:22%;">Ответственные</th><th style="width:35%;">Критерий приемки (Gate) и порядок отката</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Фаза 0. Подготовка</strong><br>Мес. 1-2 (2027)</td>
+        <td>Выделение стоек в ОмГТУ, установка сервера локального ИИ и 2 узлов KVM/Podman; доработка коллектора M1, адаптеров KUMA/Wazuh и шлюзов 187-ФЗ/СЦОС; аттестация маскирования ПДн.</td>
+        <td>Директор центра, MLOps/DevSecOps, Тимлид L2</td>
+        <td>Прохождение ПМИ T01-T24 (24/24 PASS); подтверждение 0 байт открытых ПДн вне M1 и <code>--network none</code> на полигоне.</td>
+      </tr>
+      <tr>
+        <td><strong>Фаза 1. Волна 1 (Пилот + A/B)</strong><br>Мес. 3 (4 нед.)</td>
+        <td>Подключение 3 пилотных ОУ (вкл. ОУ-015) по Ступени 0/1; запуск 1 смены (20 стажеров L1, 2 L2), 10 краш-тестов. A/B-контроль <code>blind_no_ai</code> на группе сравнения для замера T0.</td>
+        <td>Тимлид L2, Методист РП-2, Админы ОУ (3 шт.)</td>
+        <td>Стоп-кран <code>event_review</code> = 0 критических пропусков; нагрузка L2 &lt;= 15 мин/инц.; откат: отключение коллектора M1 (0 простоев ЛВС ОУ).</td>
+      </tr>
+      <tr>
+        <td><strong>Фаза 2. Волна 2 (Расширенный пилот)</strong><br>Мес. 4-6 (2027)</td>
+        <td>Расширение до 15 учреждений (ОУ/СПО/вуз), 60 стажеров в 3 сменах, 30 краш-тестов; старт тренажера «Антифишинг-32» и онбординг первых 10 компаний МСП «Омской цифры».</td>
+        <td>Директор, РП-1/РП-2, 10 партнеров МСП</td>
+        <td>MTTR &lt;= 24 ч; клики фишинга снижены &gt;= на 50%; 2FA &gt; 85%; зачет <code>blind_no_ai</code> &gt;= 85% стажеров; 10 подписок МСП.</td>
+      </tr>
+      <tr>
+        <td><strong>Фаза 3. Региональное масштабирование</strong><br>Мес. 7-18 (2027-2028)</td>
+        <td>Перенос ядра в ЦОД СНЦ ВВОД; подключение &gt;= 150 организаций во всех 32 районах; включение в учебные планы СПО/ОмГТУ/ОмГУ и СЦОС; контур ПП РФ № 1522; 35 МСП.</td>
+        <td>Минцифры/Минобр ОО, Директор, 3 L2, 1,5 MLOps</td>
+        <td>MTTR &lt;= 16 ч; &gt;= 120 краш-тестов/год и &gt;= 90 КиберПаспортов; <code>RPO &lt;= 1 ч / RTO &lt;= 4 ч</code>; 0 инцидентов утечки NDA.</td>
+      </tr>
+      <tr>
+        <td><strong>Фаза 4. Промышленная зрелость</strong><br>Мес. 19-36 (2029-2030)</td>
+        <td>100% ОУ/СПО региона, подключение МИАЦ и ОЭЗ «Авангард»; выход на 50 МСП + тираж франшизы в СФО и РК; 24/7 интеграция НКЦКИ/ГосСОПКА; &gt;= 250 стажеров/год.</td>
+        <td>Полный штат центра (4 L2, 2 MLOps, 3 метод.)</td>
+        <td>Операционная самоокупаемость B2B &gt;= 105%; найм выпускников в регионе &gt;= 85%; онбординг &lt;= 3 недель.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>4. Программа обучения персонала и участников ролевой модели</h2>
+  <p>Каждая категория пользователей проходит обучение строго по своим полномочиям и ограничениям (без доступа к чужим ПДн, NDA и административным функциям). Для стажеров L1 обязателен выпускной контроль без подсказок ИИ (<code>blind_no_ai</code>, порог &gt;= 5/6).</p>
+  <table class="allow-break">
+    <thead>
+      <tr><th style="width:18%;">Роль / профиль UI</th><th style="width:11%;">Объем и формат</th><th style="width:43%;">Темы и практические модули обучения</th><th style="width:28%;">Контрольный зачет и допуск</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Администратор / учитель ОУ</strong> (<code>org_admin</code>)</td>
+        <td>4 ак. ч. (дистанционно + памятка)</td>
+        <td>Ступень 0 (домен), запуск и проверка коллектора M1/Canary, работа с инцидентами в минималистичном кабинете W5, исполнение инструкций без жаргона и подтверждение <code>message_id</code>, 2FA и гигиена.</td>
+        <td>Тест + учебная отработка 1 тестового инцидента и проверки 2FA в W5.</td>
+      </tr>
+      <tr>
+        <td><strong>Стажер L1</strong> (<code>l1</code> / «Топ-ИТ», ОмГУ, СПО, «Школа 21»)</td>
+        <td>36 ак. ч. (12 теории + 24 стенда за 3 нед.)</td>
+        <td>Архитектура M1-M7, ограничения 152-ФЗ (работа с маской ПДн), правила биржи (лимит 2 слота по 24ч), пре-триаж AI-SOC с проверкой маяков Canary, аудит сборок на стенде (IDOR, JWT, XSS), написание патчей и отчетов W3.</td>
+        <td>Зачетный тикет <code>blind_no_ai</code> (И-1049): балл &gt;= 5/6 по рубрике + независимая проверка L2-2 (20% выборки).</td>
+      </tr>
+      <tr>
+        <td><strong>Тимлид SOC L2 / Наставник</strong> (<code>l2</code>)</td>
+        <td>16 ак. ч. (интенсив + симуляции)</td>
+        <td>Регламент приемки смены 14:00 OMST, снятие стоп-крана <code>event_review</code>, аудит качества ИИ, проверка отчетов по рубрике 0-6, выпуск достоверных «КиберПаспортов» по SHA-256, оформление и отправка карточек НКЦКИ (187-ФЗ).</td>
+        <td>Деловая игра: приемка смены с пропуском маяка S40 + подпись паспорта и карточки КИИ.</td>
+      </tr>
+      <tr>
+        <td><strong>Преподаватель-методист</strong> (<code>curator</code>)</td>
+        <td>12 ак. ч. (семинар-практикум)</td>
+        <td>Организация ротационных смен (20 L1 на 1 L2), калибровка шкалы 0-6, P2P и слепое ревью L2-2, экспорт подтвержденной практики в ГИС СЦОС, ведение календарного плана и модерация мероприятий.</td>
+        <td>Проведение калибровочной оценки 3 эталонных отчетов и выгрузка пакета СЦОС.</td>
+      </tr>
+      <tr>
+        <td><strong>MLOps / DevSecOps</strong> (<code>mlops</code>)</td>
+        <td>16 ак. ч. (лабораторный трек)</td>
+        <td>Развертывание локальной LLM в СНЦ ВВОД без внешнего трафика, настройка Podman/KVM <code>--network none</code>, калибровка правил OWASP/Semgrep/Promptfoo, контроль метрик <code>event_review</code> и ложных тревог Canary (&lt;= 1%).</td>
+        <td>Развертывание стенда с нуля, имитация обрыва связи M1 и восстановление при RPO &lt;= 1 ч.</td>
+      </tr>
+      <tr>
+        <td><strong>Партнер / Автор ПО / МСП</strong> (<code>partner</code>)</td>
+        <td>3 ак. ч. (вводный онбординг)</td>
+        <td>Подтверждение владения через DNS TXT / NDA, загрузка бинарных сборок (проверка SHA-256), работа с diff-патчами и верификация исправлений на ре-тесте, постановка задач <code>partner_task</code>, импорт событий в Календарь.</td>
+        <td>Успешное подтверждение домена, загрузка сборки и прохождение цикла v1.0 -&gt; v1.1.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>Эффект программы обучения для рынка труда:</strong> стажер выходит на рабочие смены со знанием российских СЗИ (KUMA/Astra Linux), регламентов 152/187-ФЗ и подтвержденным портфолио реальных инцидентов, сокращая время адаптации (онбординга) у работодателей региона с <strong>6 месяцев до 3 недель</strong>.
+  </div>
+
+  <div class="page-break"></div>
+
+  <h2>5. Расчет затрат на внедрение и эксплуатацию (CAPEX + OPEX)</h2>
+  <p>Модель разделяет прямые затраты запуска и переиспользуемую базу: <strong>0 руб.</strong> со стороны сельских и городских школ, бесплатные открытые сканеры (0 руб. лицензий) и опора на мощности гранта ОмГТУ «Топ-ИТ» (&gt; 239 млн руб.) и СНЦ ВВОД.</p>
+
+  <h3>5.1. Единовременные инвестиционные затраты (CAPEX, Год 1)</h3>
+  <table>
+    <thead>
+      <tr><th style="width:46%;">Статья капитальных затрат и запуска</th><th style="width:36%;">Обоснование расчета</th><th class="num" style="width:18%;">Сумма, тыс. ₽</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1. Промышленная доработка ПО от прототипа Модуля Д</td><td>2 инженера (DevSecOps + Backend) x 4 мес. x 208,25 тыс. ₽ (оклад 160 тыс. + 30,2% взносы): коллектор M1, коннекторы KUMA/Wazuh, шлюзы СЦОС/НКЦКИ</td><td class="num">1 666,0</td></tr>
+      <tr><td>2. Вычислительные узлы пилота (дооснащение стенда ОмГТУ)</td><td>Сервер локального ИИ (GPU 16-24 ГБ VRAM под квантованную LLM) + 2 узла изоляции полигона KVM/Podman</td><td class="num">1 450,0</td></tr>
+      <tr><td>3. Аттестация 152-ФЗ, ПМИ Т01-T24 и запуск 15 ОУ (Волны 1-2)</td><td>Нагрузочное и ИБ-тестирование контура маскирования на M1, настройка ловушек Canary и выпуск комплекта актов ввода</td><td class="num">480,0</td></tr>
+      <tr><td>4. Разработка учебно-методических материалов и обучение пилота</td><td>Курсы для 6 ролевых групп (L1, L2, методисты, MLOps, админы ОУ, партнеры), стендовые кейсы «Антифишинг-32» и зачеты <code>blind_no_ai</code></td><td class="num">320,0</td></tr>
+      <tr><td>5. Резерв на технологические и интеграционные риски (10%)</td><td>Непредвиденная адаптация каналов в сельских районах и миграция в СНЦ ВВОД</td><td class="num">391,6</td></tr>
+      <tr class="tot-row"><td colspan="2">Итого единовременные затраты (CAPEX)</td><td class="num">4 307,6</td></tr>
+    </tbody>
+  </table>
+
+  <h3>5.2. Операционные расходы на сопровождение и штатное ядро (OPEX на 3 года, тыс. ₽)</h3>
+  <p>ФОТ указан с учетом страховых взносов 30,2% по ставкам Омского региона. Стажеры L1 работают в рамках практики программ «Топ-ИТ» / СПО / «Школы 21» без нагрузки на операционный ФОТ (коммерческие NDA-премии выплачиваются из доли выручки B2B).</p>
+  <table>
+    <thead>
+      <tr><th style="width:43%;">Статья ежегодных расходов</th><th class="num" style="width:19%;">Год 1 (15 ОУ)</th><th class="num" style="width:19%;">Год 2 (150 ОУ)</th><th class="num" style="width:19%;">Год 3 (100% + МСП)</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Директор центра (0,5 / 0,75 / 1,0 ст.; база 110 тыс. ₽ -&gt; 143,2 тыс./мес с ФОТ)</td><td class="num">859,3</td><td class="num">1 289,0</td><td class="num">1 718,6</td></tr>
+      <tr><td>Тимлиды SOC L2 (1,5 / 3,0 / 4,0 ст.; база 100 тыс. ₽ -&gt; 130,2 тыс./мес с ФОТ)</td><td class="num">2 343,6</td><td class="num">4 687,2</td><td class="num">6 249,6</td></tr>
+      <tr><td>Инженеры MLOps / DevSecOps (1,0 / 1,5 / 2,0 ст.; база 95 тыс. ₽ -&gt; 123,7 тыс./мес)</td><td class="num">1 484,3</td><td class="num">2 226,4</td><td class="num">2 968,6</td></tr>
+      <tr><td>Доплата преподавателям-методистам (2 / 2,6 / 4 ст. доплаты по 32,6 тыс./мес с ФОТ)</td><td class="num">781,2</td><td class="num">1 041,6</td><td class="num">1 562,4</td></tr>
+      <tr><td>Сопровождение ЦОД, СХД (120 ГБ -&gt; 1,01 ТБ/мес), сертификаты и резервирование S3</td><td class="num">480,0</td><td class="num">720,0</td><td class="num">960,0</td></tr>
+      <tr class="tot-row"><td>Итого OPEX по годам (суммарно за 3 года: 29 371,8 тыс. ₽)</td><td class="num">5 948,4</td><td class="num">9 964,2</td><td class="num">13 459,2</td></tr>
+    </tbody>
+  </table>
+
+  <div class="page-break"></div>
+  <h2>6. Финансовая модель и обоснование выгоды решения</h2>
+  <p>Модель объединяет два реальных контура: (1) <strong>коммерческая выручка B2B</strong> (подписка МСП и ОЭЗ «Авангард» за 18 тыс. ₽/мес - в 5-7 раз дешевле найма своего специалиста ИБ - и закрытые NDA краш-тесты по 120 тыс. ₽), обеспечивающая самоокупаемость после завершения стартовой поддержки гранта; и (2) <strong>прямой социально-экономический эффект для региона</strong>.</p>
+  <table>
+    <thead>
+      <tr><th style="width:43%;">Показатель финансовой модели (тыс. ₽)</th><th class="num" style="width:13%;">Год 0</th><th class="num" style="width:14%;">Год 1</th><th class="num" style="width:15%;">Год 2</th><th class="num" style="width:15%;">Год 3</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1. Капитальные затраты на внедрение (CAPEX)</td><td class="num">-4 307,6</td><td class="num">0,0</td><td class="num">0,0</td><td class="num">0,0</td></tr>
+      <tr><td>2. Операционные затраты (OPEX)</td><td class="num">0,0</td><td class="num">-5 948,4</td><td class="num">-9 964,2</td><td class="num">-13 459,2</td></tr>
+      <tr><td>3. Прямая выручка B2B: подписки МСП (10 -&gt; 35 -&gt; 50 орг. x 18 тыс./мес) + NDA-аудиты (5 -&gt; 18 -&gt; 30 x 120 тыс.)</td><td class="num">0,0</td><td class="num">1 680,0</td><td class="num">9 720,0</td><td class="num">14 400,0</td></tr>
+      <tr><td>4а. Экономия бюджета на внешнем аудите/мониторинге ОУ (15 / 60 / 120 орг. x 90 тыс. ₽/год)</td><td class="num">0,0</td><td class="num">1 350,0</td><td class="num">5 400,0</td><td class="num">10 800,0</td></tr>
+      <tr><td>4б. Экономия бизнеса на онбординге 6 мес. -&gt; 3 нед. (20 / 80 / 180 выпускников x 120 тыс. ₽)</td><td class="num">0,0</td><td class="num">2 400,0</td><td class="num">9 600,0</td><td class="num">21 600,0</td></tr>
+      <tr><td>4в. Предотвращенный ущерб от инцидентов (MTTR 48ч -&gt; 16ч, фишинг -65%: 4 / 18 / 32 инц. x 200 тыс. ₽)</td><td class="num">0,0</td><td class="num">800,0</td><td class="num">3 600,0</td><td class="num">6 400,0</td></tr>
+      <tr class="tot-row"><td>Итого коммерческий баланс (Выручка B2B - CAPEX - OPEX)</td><td class="num">-4 307,6</td><td class="num">-4 268,4</td><td class="num">-244,2</td><td class="num">+940,8</td></tr>
+      <tr class="tot-row"><td>Чистый социально-экономический поток (CF)</td><td class="num">-4 307,6</td><td class="num">+281,6</td><td class="num">+18 355,8</td><td class="num">+39 740,8</td></tr>
+      <tr><td>Накопленный социально-экономический эффект (Cumulative CF)</td><td class="num">-4 307,6</td><td class="num">-4 026,0</td><td class="num">+14 329,8</td><td class="num">+54 070,6</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>Ключевые выводы финансового обоснования (ставка дисконтирования r = 18% годовых):</strong><br>
+    1. <strong>Бюджетная и операционная устойчивость:</strong> в Год 2 B2B-доходы покрывают 97,5% OPEX, а в Год 3 выходят в профицит <strong>+940,8 тыс. ₽</strong> (покрытие <strong>107,0%</strong>). Центр не требует вечной бюджетной дотации после стартового этапа.<br>
+    2. <strong>Снижение удельных затрат региона:</strong> защита 1 ОУ в 2028 г. обходится в <strong>66,4 тыс. ₽/год</strong> (против ~936 тыс. ₽/год за ставку штатного ИБ-специалиста - экономия более чем в <strong>14 раз</strong>).<br>
+    3. <strong>Инвестиционная эффективность за 3 года:</strong> <code>NPV (18%) = +33 301,4 тыс. ₽</code>; <code>IRR = 178,5%</code>; срок окупаемости <code>Payback = 1,22 года (14,6 мес.)</code>; при пессимистичном сдвиге B2B на 6 мес. и снижении регионального эффекта на 30% проект сохраняет <code>NPV &gt; +18 млн ₽</code> и окупаемость &lt; 21 мес.
+  </div>
+
+  <h2>7. Метрики отслеживания эффекта трансформации и управление рисками</h2>
+  <table>
+    <thead>
+      <tr><th style="width:24%;">Группа показателей</th><th style="width:32%;">Метрика и способ измерения (в системе)</th><th style="width:16%;">База (AS-IS)</th><th style="width:14%;">Цель 2028</th><th style="width:14%;">Цель 2030</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>Защищенность ОУ и МСУ</strong></td><td>Среднее время реагирования (<code>MTTR</code> без шума и открытых тикетов, журнал Э7)</td><td>~48 ч</td><td>&lt;= 16 ч</td><td>&lt;= 16 ч</td></tr>
+      <tr><td><strong>Кибергигиена персонала</strong></td><td>Доля УЗ с 2FA и % кликов в учениях «Антифишинг-32» (ОУ-015 база)</td><td>26% / 20,0%</td><td>&gt;= 91% / &lt;= 7%</td><td>100% / &lt;= 5%</td></tr>
+      <tr><td><strong>Качество ИИ и триажа</strong></td><td>Отсев фоновых логов ИИ + доля крит. пропусков на выборке <code>event_review</code></td><td>0% / ручной</td><td>&gt;= 85% / 0%</td><td>&gt;= 90% / 0%</td></tr>
+      <tr><td><strong>Безопасность сборок ПО</strong></td><td>Выполнено краш-тестов / выдано достоверных Киберпаспортов по SHA-256</td><td>0 / 0</td><td>120 / 90 в год</td><td>180+ / 130+</td></tr>
+      <tr><td><strong>Кадровый и бизнес-эффект</strong></td><td>Срок онбординга; доля найма в Омской области; число подписок МСП</td><td>6 мес. / - / 0</td><td>3 нед. / 85% / 40</td><td>3 нед. / 85%+ / 50+</td></tr>
+      <tr><td><strong>Экономическая устойчивость</strong></td><td>Покрытие OPEX коммерческой выручкой (<code>B2B Revenue / OPEX</code>)</td><td>0% (затраты)</td><td>97,5%</td><td>107,0%</td></tr>
+    </tbody>
+  </table>
+
+  <h3>7.2. Карта рисков внедрения и меры митигации</h3>
+  <table>
+    <thead>
+      <tr><th style="width:27%;">Риск внедрения</th><th style="width:15%;">Вероятность / влияние</th><th style="width:58%;">Встроенная мера защиты (техническая и организационная)</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Доступ стажеров к ПДн школ (152-ФЗ)</td><td>Низкая / Крит.</td><td>Локальное маскирование на коллекторе M1 внутри ОУ, шифрование mTLS, одноразовые контейнеры <code>--network none</code> и отзыв <code>consent</code>.</td></tr>
+      <tr><td>Ошибки или «галлюцинации» ИИ при триаже</td><td>Средняя / Выс.</td><td>Локальная модель в СНЦ ВВОД, проверка <code>event_review</code> со стоп-краном автозакрытия при 1 пропуске, зачет <code>blind_no_ai</code> без ИИ.</td></tr>
+      <tr><td>Сопротивление персонала ОУ и сельских школ</td><td>Высокая / Сред.</td><td>0 ₽ затрат школ, 4-часовой курс, кабинет W5 с пошаговыми инструкциями без ИБ-жаргона и подтверждением в 1 клик (<code>message_id</code>).</td></tr>
+      <tr><td>Сдвиг коммерческих подписок МСП (-30% B2B)</td><td>Средняя / Сред.</td><td>База пилота покрыта грантом «Топ-ИТ»; бесплатный открытый стек сканеров (0 ₽); даже в пессимистичном сценарии окупаемость &lt; 21 мес.</td></tr>
+    </tbody>
+  </table>
+
+  <p style="font-size:8.3pt;color:#42484F;margin-top:6px;"><strong>Онлайн-стенд работающего прототипа (Модуль Д):</strong> <a href="https://cybershield-55-production.up.railway.app/" style="color:#1F4E79;">https://cybershield-55-production.up.railway.app/</a> (учетные записи для проверки приведены в <code>01-04.pdf</code>).</p>
+
+</body>
+</html>
